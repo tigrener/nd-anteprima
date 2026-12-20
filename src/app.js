@@ -9,7 +9,6 @@ window.__g = g; // per i test automatici
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => String(Math.trunc(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); // 3.000 sempre, anche sotto 10.000
 const dt = (ts) => new Date(ts).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
-const euro = (p) => g.euro(p).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const go = (view, p = {}) => { S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
 function toast(msg, bad) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2600); }
 async function run(fn) { try { const r = await fn(); return r; } catch (e) { if (e instanceof AppError) toast(e.message, true); else { console.error(e); toast("Errore: " + e.message, true); } return undefined; } }
@@ -68,7 +67,7 @@ function vHome() {
 function riqCard(r, canAdmin) {
   const v = r.voucherId ? g.data.vouchers.find((x) => x.id === r.voucherId) : null;
   const tag = { aperto: `<span class="tag ok">Aperto</span>`, convertito: `<span class="tag y">In buono</span>`, esaurito: `<span class="tag">Esaurito</span>` }[r.stato];
-  return `<div class="card sub"><div class="row"><div><div class="pts">${fmt(r.residuo)} <small class="eur">su ${fmt(r.iniziale)} · ${euro(r.residuo)}</small></div><div class="mut">${dt(r.creato)}${r.nota ? " · " + esc(r.nota) : ""}</div></div><span class="sp"></span>${tag}</div>
+  return `<div class="card sub"><div class="row"><div><div class="pts">${fmt(r.residuo)} <small class="eur">su ${fmt(r.iniziale)}</small></div><div class="mut">${dt(r.creato)}${r.nota ? " · " + esc(r.nota) : ""}</div></div><span class="sp"></span>${tag}</div>
   ${v ? `<p>Buono <b>${esc(v.codice)}</b> — ${statusTag(v)}</p>` : ""}
   <div class="row">${r.stato === "aperto" ? `<button class="btn ok" data-act="emetti" data-id="${r.id}">🎟️ Emetti buono</button><button class="btn" data-act="sottrai" data-id="${r.id}">➖ Sottrai punti</button>${canAdmin ? `<button class="btn ghost" data-act="correggi" data-id="${r.id}">✏️ Correggi</button>` : ""}` : ""}
   ${v ? `<button class="btn" data-go="buono" data-id="${v.id}">Apri buono</button>` : ""}<button class="btn ghost" data-go="storico" data-rid="${r.id}">Storico</button></div></div>`;
@@ -85,7 +84,7 @@ function vClienti() {
 function vCliente() {
   const id = S.p.id || null, c = id ? g.data.customers.find((x) => x.id === id) : null;
   const rs = g.data.riquadri.filter((r) => (r.customerId ?? null) === id).sort((a, b) => b.creato - a.creato);
-  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">≈ ${euro(g.balance(id))} · somma dei riquadri aperti</div></div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">➕ Nuovo accumulo</button></div></div>
+  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">somma dei riquadri aperti</div></div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">➕ Nuovo accumulo</button></div></div>
   <h2>Riquadri (ogni accumulo è separato)</h2>${rs.map((r) => riqCard(r, g.user.ruolo === "admin")).join("") || `<p class="mut">Ancora nessun accumulo.</p>`}`;
 }
 function vNuovo() {
@@ -97,7 +96,7 @@ function vNuovo() {
 function vBuono() {
   const v = g.data.vouchers.find((x) => x.id === S.p.id); if (!v) return top("Buono") + "<p>Buono non trovato.</p>";
   const canCancel = g.user.ruolo === "admin" && v.stato === "disponibile";
-  return `${top("Buono " + (v.kind === "giallo" ? "giallo" : "premio"), v.kind === "giallo" ? "gialli" : "clienti")}<div class="card" style="text-align:center"><div class="eur">${esc(g.settings.nomeAttivita)}</div><div class="pts" style="font-size:56px">${fmt(v.punti)} punti</div><div class="eur">≈ ${euro(v.punti)} (valore indicativo)</div>
+  return `${top("Buono " + (v.kind === "giallo" ? "giallo" : "premio"), v.kind === "giallo" ? "gialli" : "clienti")}<div class="card" style="text-align:center"><div class="eur">${esc(g.settings.nomeAttivita)}</div><div class="pts" style="font-size:56px">${fmt(v.punti)} punti</div>
   <p class="code">${esc(v.codice)}</p><p>${statusTag(v)}</p><p class="mut">Emesso: ${dt(v.emesso)}${v.scade ? " · Scade: " + dt(v.scade) : ""}${v.usato ? `<br>Utilizzato: ${dt(v.usato)} (${esc(v.usatoDa)})` : ""}${v.motivo ? `<br>${esc(v.motivo)}` : ""}</p>
   <div class="row" style="justify-content:center"><button class="btn pri" data-act="print">🖨️ Stampa / PDF</button>${v.stato === "disponibile" ? `<button class="btn ok" data-act="redeem" data-code="${esc(v.codice)}">✅ Convalida ora</button>` : ""}${canCancel ? `<button class="btn bad" data-act="cancelv" data-id="${v.id}">Annulla buono</button>` : ""}</div>
   <p class="mut" style="font-size:14px">Il QR Code e la stampa termica arrivano nella Fase 3. Per ora puoi stampare con la normale stampa del browser.</p></div>
@@ -119,7 +118,7 @@ function vStorico() {
 }
 function vImpostazioni() {
   const s = g.settings;
-  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti valgono 1 euro (valore indicativo)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><p><button class="btn pri">Salva</button></p></form></div>
+  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><p><button class="btn pri">Salva</button></p></form></div>
   <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${u.gialli && u.ruolo !== "admin" ? " · gialli" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2><p class="mut">Salva una copia di tutti i dati. Fallo ogni sera: se l'iPad si rompe, i dati stanno nel file. ${lastBackupText()}</p><div class="row"><button class="btn pri" data-act="backup">💾 Salva backup adesso</button><button class="btn" data-act="restore">♻️ Ripristina da file</button></div><input type="file" id="rf" accept=".json" hidden></div>`;
 }
@@ -161,14 +160,14 @@ const ACT = {
   addriq: async (d) => { const v = await ask("Nuovo accumulo", [{ name: "punti", label: "Punti", type: "number", mode: "numeric" }, { name: "nota", label: "Nota (facoltativa: es. sabato sera)" }], "Aggiungi"); if (!v) return; const r = await run(() => g.addRiquadro({ customerId: d.id || null, punti: v.punti, nota: v.nota })); if (r) { toast("Accumulo registrato ✔"); go("cliente", { id: d.id || null }); } },
   sottrai: async (d) => { const v = await ask("Sottrai punti", [{ name: "punti", label: "Quanti punti togliere", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo (es. peluche)" }], "Sottrai"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, -Math.abs(Number(v.punti)), v.motivo)) !== undefined) { toast("Punti sottratti"); render(); } },
   correggi: async (d) => { const v = await ask("Correzione manuale", [{ name: "punti", label: "Punti da aggiungere (+) o togliere (−)", type: "number" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, Number(v.punti), v.motivo, "correzione")) !== undefined) { toast("Correzione registrata"); render(); } },
-  emetti: async (d) => { const r = g.data.riquadri.find((x) => x.id === d.id); if (!(await confirmBox("Emettere il buono?", `Il buono avrà tutti i ${fmt(r.residuo)} punti di questo riquadro (${euro(r.residuo)}).`, "Emetti buono"))) return; const id = await run(() => g.issueVoucher(d.id)); if (id) { toast("Buono emesso 🎟️"); go("buono", { id }); } },
+  emetti: async (d) => { const r = g.data.riquadri.find((x) => x.id === d.id); if (!(await confirmBox("Emettere il buono?", `Il buono avrà tutti i ${fmt(r.residuo)} punti di questo riquadro.`, "Emetti buono"))) return; const id = await run(() => g.issueVoucher(d.id)); if (id) { toast("Buono emesso 🎟️"); go("buono", { id }); } },
   print: () => window.print(),
   cancelv: async (d) => { const v = await ask("Annulla buono", [{ name: "motivo", label: "Motivo obbligatorio" }], "Annulla buono", "I punti tornano nel riquadro."); if (!v) return; if ((await run(() => g.cancelVoucher(d.id, v.motivo))) !== undefined) { toast("Buono annullato"); render(); } },
   redeem: async (d) => {
     const code = d.code === "#" ? document.getElementById("code").value : d.code; if (!code.trim()) return toast("Scrivi il codice", true);
     const v0 = g.findVoucher(code);
-    if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti (${euro(v0.punti)}). Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
-    try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("convalida", { res: { ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti (${euro(v.punti)})` } }); }
+    if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
+    try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("convalida", { res: { ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go("convalida", { res: { ok: false, html: `❌ ${esc(e.message)}` } }); }
   },
   newyellow: async () => { const v = await ask("Nuovo buono giallo", [{ name: "punti", label: "Punti", type: "number", mode: "numeric" }, { name: "motivo", label: "A cosa serve" }], "Crea"); if (!v) return; const id = await run(() => g.issueYellow(v)); if (id) go("buono", { id }); },
