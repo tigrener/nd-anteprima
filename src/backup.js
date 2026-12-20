@@ -31,7 +31,7 @@ export class AutoBackup {
   constructor(g, { storage, snaps, fetchFn, now = () => Date.now(), isOnline = () => navigator.onLine !== false, setTimer = (f, ms) => setTimeout(f, ms), debounceMs = 20000, minSnap = 600000, minCloud = 120000 } = {}) {
     this.minSnap = minSnap; this.minCloud = minCloud;
     this.g = g; this.ls = storage; this.snaps = snaps; this.fetchFn = fetchFn || ((...a) => fetch(...a)); this.now = now; this.isOnline = isOnline; this.setTimer = setTimer; this.debounceMs = debounceMs;
-    this.timer = null; this.running = null;
+    this.timer = null; this.running = null; this.pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   get cloudConfigured() { return !!(this.ls.getItem(K.url) && this.ls.getItem(K.token)); }
   markChange() {
@@ -56,15 +56,24 @@ export class AutoBackup {
     const all = await this.snaps.list(); for (const old of all.slice(KEEP)) await this.snaps.remove(old.id);
     this.ls.setItem(K.snap, String(ts)); this.ls.removeItem(K.dLocal); return true;
   }
+  /** invio con tentativi: se la rete cade (Safari dice "Load failed") si riprova da solo. È sicuro: nello stesso minuto lo script sostituisce il file. */
   async #post(body) {
-    const url = this.ls.getItem(K.url), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
-    try {
-      // text/plain: così il browser non fa richieste preliminari che Google non accetta
-      const r = await this.fetchFn(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctl.signal, redirect: "follow" });
-      const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { throw new Error("Risposta non valida dall'indirizzo di backup. Controlla l'URL."); }
-      if (!j.ok) throw new Error(j.error || "Backup rifiutato");
-      return j;
-    } finally { clearTimeout(t); }
+    const url = this.ls.getItem(K.url); let ultimo;
+    for (let tentativo = 0; tentativo < 3; tentativo++) {
+      if (tentativo) await this.pausa(tentativo === 1 ? 1500 : 4000);
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000);
+      try {
+        // text/plain: così il browser non fa richieste preliminari che Google non accetta
+        const r = await this.fetchFn(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctl.signal, redirect: "follow" });
+        const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { throw new Error("Risposta non valida dall'indirizzo di backup. Controlla l'URL."); }
+        if (!j.ok) throw new Error(j.error || "Backup rifiutato"); // risposta chiara dello script: niente nuovi tentativi
+        return j;
+      } catch (e) {
+        ultimo = e; const rete = e.name === "AbortError" || e.name === "TypeError"; // solo gli errori di rete si ripetono
+        if (!rete) throw e;
+      } finally { clearTimeout(t); }
+    }
+    throw ultimo;
   }
   async ping() { if (!this.cloudConfigured) throw new Error("Inserisci prima indirizzo e codice."); return this.#post({ token: this.ls.getItem(K.token), action: "ping" }); }
   async cloudBackup({ force = false } = {}) {
@@ -76,7 +85,7 @@ export class AutoBackup {
     try {
       await this.#post({ token: this.ls.getItem(K.token), nome, data: json });
       this.ls.setItem(K.cloud, String(this.now())); this.ls.removeItem(K.dCloud); this.ls.removeItem(K.cloudErr); return true;
-    } catch (e) { this.ls.setItem(K.cloudErr, e.name === "AbortError" ? "Tempo scaduto: internet troppo lento." : e.message); return false; }
+    } catch (e) { this.ls.setItem(K.cloudErr, e.name === "AbortError" ? "Tempo scaduto: internet troppo lento." : e.name === "TypeError" ? "Rete instabile: il backup potrebbe essere comunque arrivato su Drive, controlla la cartella." : e.message); return false; }
   }
   /** un giro alla volta: copia sull'iPad + (se c'è internet) copia su Drive */
   run(opts = {}) {

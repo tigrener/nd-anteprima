@@ -57,8 +57,8 @@ test("senza internet non prova nemmeno; quando torna internet salva", async () =
 });
 
 test("Drive irraggiungibile: errore segnato, l'app continua a funzionare", async () => {
-  const { g, ab, drive, tick } = await setup(); drive.setDown(true); await g.addRiquadro({ punti: 5 }); tick(3 * 60000);
-  assert.equal(await ab.cloudBackup(), false); assert.match(ab.status().cloudError, /fetch/);
+  const { g, ab, drive, tick } = await setup(); ab.pausa = async () => {}; drive.setDown(true); await g.addRiquadro({ punti: 5 }); tick(3 * 60000);
+  assert.equal(await ab.cloudBackup(), false); assert.match(ab.status().cloudError, /Rete instabile/);
   await g.addRiquadro({ punti: 6 }); assert.equal(g.data.riquadri.length, 2);
 });
 
@@ -100,4 +100,18 @@ test("archivio ancora vuoto (nessun amministratore): niente copie né backup", a
   const ab = new AutoBackup(g, { storage: ls, snaps, fetchFn: drive.fn, setTimer: () => 0 }); g.onChange = () => ab.markChange(); ab.setCloud("https://x/exec", "CODICE-SEGRETO-LUNGO-123");
   await g.saveSettings.call(g, {}).catch(() => {}); ab.markChange();
   assert.equal(await ab.snapshot({ force: true }), false); assert.equal(await ab.cloudBackup({ force: true }), false); assert.equal((await snaps.list()).length, 0); assert.equal(drive.files.length, 0);
+});
+
+test("rete instabile: l'invio si ripete da solo e poi riesce; errori chiari dello script NON si ripetono", async () => {
+  const drive = fakeDrive(); let n = 0; const base = drive.fn;
+  const { g, ab, tick } = await setup({ drive: { ...drive, fn: async (...a) => { if (++n <= 2) throw new TypeError("Load failed"); return base(...a); } } });
+  ab.pausa = async () => {}; await g.addRiquadro({ punti: 5 }); tick(3 * 60000);
+  assert.equal(await ab.cloudBackup(), true); assert.equal(n, 3); assert.equal(ab.status().pendingCloud, false); // 2 cadute + 1 riuscita
+  ab.setCloud("https://x/exec", "SBAGLIATO-SBAGLIATO-1"); await g.addRiquadro({ punti: 6 }); tick(3 * 60000); n = 100;
+  assert.equal(await ab.cloudBackup(), false); assert.match(ab.status().cloudError, /Codice non corretto/); // risposta chiara: un solo tentativo
+});
+test("rete sempre assente: dopo i tentativi segnala 'rete instabile' e i dati restano da salvare", async () => {
+  const drive = fakeDrive(); const { g, ab, tick } = await setup({ drive: { ...drive, fn: async () => { throw new TypeError("Load failed"); } } });
+  ab.pausa = async () => {}; await g.addRiquadro({ punti: 5 }); tick(3 * 60000);
+  assert.equal(await ab.cloudBackup(), false); assert.match(ab.status().cloudError, /Rete instabile/); assert.equal(ab.status().pendingCloud, true);
 });
