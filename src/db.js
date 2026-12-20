@@ -27,7 +27,7 @@ export class IdbDb {
       rq.onupgradeneeded = () => { for (const s of [...STORES, "meta"]) if (!rq.result.objectStoreNames.contains(s)) rq.result.createObjectStore(s, { keyPath: "id" }); }; // non tocca i dati esistenti
       rq.onsuccess = () => { rq.result.onversionchange = () => { rq.result.close(); this.db = null; }; res(rq.result); };
       rq.onerror = () => rej(rq.error);
-      rq.onblocked = () => rej(new Error("Chiudi le altre finestre dell'app e riapri."));
+      rq.onblocked = () => { try { this.onBlocked?.(); } catch { /* solo un avviso */ } }; // una scheda vecchia tiene aperto l'archivio: si ASPETTA (parte da sola appena si chiude) e intanto si avvisa
     });
     return this.db;
   }

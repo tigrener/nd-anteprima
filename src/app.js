@@ -431,12 +431,15 @@ document.addEventListener("submit", async (e) => {
 });
 
 // ---------- avvio ----------
+const vAttesa = () => `<h1>Sto aggiornando i dati…</h1><div class="card"><p>Su questo telefono (o iPad) c'è <b>un'altra scheda o finestra</b> con questa app ancora aperta, e blocca l'aggiornamento.</p><p><b>Chiudi le altre schede di Safari</b> con questa app (e l'app sulla schermata Home, se è aperta): questa pagina riparte da sola.</p><p class="mut">I tuoi dati non sono stati toccati.</p></div>`;
+const vErroreAvvio = (e) => `<h1>L'app non riesce a partire</h1><div class="card"><p>Chiudi tutte le schede di Safari con questa app e riprova.</p><p class="mut">Dettaglio per Riccardo: ${esc(e?.message || e)}</p><p><button class="btn pri" onclick="location.reload()">Riprova</button></p></div>`;
 (async () => {
-  await g.init();
+  g.db.onBlocked = () => { if (!window.__ndAvviata) $app.innerHTML = vAttesa(); };
+  try { await g.init(); } catch (e) { console.error(e); $app.innerHTML = vErroreAvvio(e); return; }
   if (navigator.storage?.persist) navigator.storage.persist().then((v) => { S.persisted = v; }).catch(() => {});
   window.addEventListener("online", () => ab.run().then(() => S.view === "home" && g.user && render()).catch(() => {}));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") ab.run().catch(() => {}); });
   ab.run().catch(() => {}); // all'avvio: se c'è qualcosa da salvare, lo salva
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-  render();
+  render(); window.__ndAvviata = true;
 })();

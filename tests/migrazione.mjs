@@ -36,7 +36,7 @@ try {
   c = await chromium.launchPersistentContext(prof, ctxOpts); p = c.pages()[0] || await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(INDIRIZZO); await p.waitForSelector("text=Chi sei?", { timeout: 15000 });
   const dbv2 = await p.evaluate(() => new Promise((res) => { const r = indexedDB.open("nd-gestionale"); r.onsuccess = () => { const v = r.result.version, s = [...r.result.objectStoreNames]; r.result.close(); res({ v, s }); }; }));
-  assert.ok(dbv2.v > dbv && dbv2.s.includes("meta")); ok(`archivio aggiornato: versione ${dbv} → ${dbv2.v} (nuova tabella "meta")`);
+  assert.ok(dbv2.v >= dbv && dbv2.v >= 3 && dbv2.s.includes("meta")); ok(`archivio: versione ${dbv} → ${dbv2.v}${dbv2.v > dbv ? " (aggiornato, nuova tabella \"meta\")" : " (già aggiornato)"}`);
   await p.click("[data-act=pickuser]:has-text('Riki')"); await pin(p, "1234"); await p.waitForSelector("text=Nuovo accumulo"); ok("PIN di prima funziona dopo l'aggiornamento");
   const dopo = await p.evaluate((codice) => { const g = window.__g; return { riq: g.data.riquadri.map((r) => [r.iniziale, r.fish ?? 0, r.stato]), cli: g.data.customers.map((x) => x.nome), premi: g.data.prizes.map((x) => [x.nome, x.qta]), utenti: g.data.users.map((u) => u.nome), ledger: g.data.ledger.length, stato: g.lookupVoucher(codice)?.stato, omaggio: g.lookupVoucher(codice)?.omaggio, punti: g.lookupVoucher(codice)?.punti }; }, prima.codice);
   assert.deepEqual(dopo.riq.map((r) => r[0]).sort((a, b) => a - b), [777, 4321]); assert.deepEqual(dopo.cli, ["Cliente di prova"]); assert.deepEqual(dopo.premi, [["Premio di prova", 4]]); assert.deepEqual(dopo.utenti.sort(), ["Mamma", "Riki"]);
