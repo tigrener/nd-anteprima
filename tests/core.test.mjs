@@ -282,3 +282,40 @@ test("foto: solo immagini valide; backup e ripristino conservano catalogo e movi
   const old = JSON.parse(bk); delete old.dati.prizes; delete old.dati.movements;
   await g.importBackup(JSON.stringify(old)); assert.deepEqual(g.data.prizes, []);
 });
+
+// ---------- recupero PIN, PIN scelto da ognuno, clienti ----------
+test("codice di recupero: si vede alla creazione, resetta il PIN, poi ne arriva uno nuovo (il vecchio non vale più)", async () => {
+  const g = new Gestionale(new MemDb()); await g.init(); const c1 = await g.createFirstAdmin("Riki", "1234");
+  assert.match(c1, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  const admin = g.data.users[0]; assert.ok(!JSON.stringify(g.data).includes(c1.replace(/-/g, "")));
+  await rejects(g.resetAdminPin("AAAA-AAAA-AAAA-AAAA", "9999"), /non corretto/); await rejects(g.resetAdminPin(c1, "12"), /PIN/);
+  const c2 = await g.resetAdminPin(c1.toLowerCase().replace(/-/g, " "), "9999"); assert.notEqual(c1, c2);
+  await rejects(g.login(admin.id, "1234"), /sbagliato/); await g.login(admin.id, "9999");
+  await rejects(g.resetAdminPin(c1, "5555"), /non corretto/); await g.resetAdminPin(c2, "5555");
+});
+
+test("codice di recupero: dopo 5 errori si blocca; sopravvive a backup e ripristino", async () => {
+  const g = new Gestionale(new MemDb(), () => 1e12); await g.init(); const c = await g.createFirstAdmin("R", "1234"); await g.login(g.data.users[0].id, "1234");
+  const bk = g.exportBackup();
+  for (let i = 0; i < 5; i++) await rejects(g.resetAdminPin("AAAA-AAAA-AAAA-AAAA", "1111"), /non corretto/);
+  await rejects(g.resetAdminPin(c, "1111"), /Troppi tentativi/);
+  await g.importBackup(bk); g.fails = { n: 0, until: 0 }; await g.resetAdminPin(c, "2222");
+});
+
+test("utente creato senza PIN: sceglie il suo al primo accesso, una volta sola", async () => {
+  const { g, admin } = await setup(); const id = await g.addUser({ nome: "Melany" }); const u = g.data.users.find((x) => x.id === id);
+  assert.equal(u.pinHash, null); g.logout();
+  await rejects(g.login(id, "1234"), /deve ancora scegliere/); await rejects(g.setInitialPin(id, "1"), /PIN/);
+  await g.setInitialPin(id, "4321"); await g.login(id, "4321"); assert.equal(g.user.nome, "Melany");
+  await rejects(g.setInitialPin(id, "1111"), /già stato scelto/); g.logout(); await rejects(g.login(id, "1111"), /sbagliato/); void admin;
+});
+
+test("clienti: modifica da chiunque, archivio solo admin e solo senza punti aperti", async () => {
+  const { g, opId } = await setup(); const c = await g.addCustomer({ nome: "Luka Rosi" });
+  g.logout(); await g.login(opId, "5678"); await g.editCustomer(c, { nome: "Luca Rossi", telefono: "333" });
+  assert.equal(g.data.customers[0].nome, "Luca Rossi"); assert.match(g.history()[0].note, /Luka Rosi → Luca Rossi/);
+  await rejects(g.editCustomer(c, { nome: "" }), /nome/); await rejects(g.archiveCustomer(c), /permesso/);
+  g.logout(); await g.login(g.data.users[0].id, "1234"); const r = await g.addRiquadro({ customerId: c, punti: 100 });
+  await rejects(g.archiveCustomer(c), /punti aperti/); await g.adjustRiquadro(r, -100, "tutto"); await g.archiveCustomer(c);
+  assert.equal(g.searchCustomers("rossi").length, 0); assert.equal(g.data.customers.length, 1);
+});

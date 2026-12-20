@@ -13,7 +13,7 @@ const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console",
 const modal = async (vals, photo) => { for (const [k, v] of Object.entries(vals)) { const el = p.locator(`.modal [name=${k}]`); await el.fill(String(v)); } if (photo) await p.setInputFiles(".modal [data-photo]", photo); if (photo) await p.waitForSelector(".modal .ph:not([hidden])"); await p.click('.modal [data-x="1"]'); };
 const pin = async (s) => { for (const d of s) await p.click(`[data-act=digit][data-d="${d}"]`); await p.click("[data-act=digit][data-d=OK]"); };
 
-await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button");
+await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button"); await p.click("[data-act=ackrec]");
 await p.click("text=Catalogo premi"); await p.waitForSelector("text=Il catalogo è vuoto"); ok("catalogo vuoto all'inizio: nessun premio inventato");
 
 for (const [nome, punti, qta, f, extra] of [["Peluche delfino (PROVA)", 10000, 12, "peluche", { descrizione: "Blu e morbido" }], ["Cuffie (PROVA)", 20000, 2, "cuffie", {}], ["Borraccia (PROVA)", 3000, 5, "borraccia", {}], ["Orologio (PROVA)", 60000, 0, "orologio", {}]]) {

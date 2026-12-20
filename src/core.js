@@ -86,21 +86,46 @@ export class Gestionale {
   }
 
   // ---- utenti e PIN ----
+  /** crea l'amministratore e RITORNA il codice di recupero (si vede una volta sola) */
   async createFirstAdmin(nome, pin) {
     if (!this.needsSetup) fail("Esiste già un amministratore.");
-    this.#checkPin(pin);
+    this.#checkPin(pin); let code;
     await this.#tx(async (t) => {
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      t.put("users", { id: uid("u"), nome: String(nome).trim() || "Amministratore", ruolo: "admin", attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      const u = t.put("users", { id: uid("u"), nome: String(nome).trim() || "Amministratore", ruolo: "admin", attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      code = await this.#newRecovery(t, u.id);
     });
+    return code;
+  }
+  async #newRecovery(t, userId) {
+    const raw = randomCode("").replace(/^-/, "") + randomCode("").replace(/^-/, ""); // 16 caratteri
+    const code = normCode(raw).slice(0, 16).replace(/(.{4})/g, "$1-").replace(/-$/, "");
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    t.put("settings", { id: "recovery", userId, salt, hash: await hashPin(normCode(code), salt) });
+    return code;
+  }
+  /** PIN dimenticato: con il codice di recupero si sceglie un nuovo PIN e si riceve un NUOVO codice (il vecchio non vale più) */
+  async resetAdminPin(codice, newPin) {
+    if (this.now() < this.fails.until) fail(`Troppi tentativi. Riprova tra ${Math.ceil((this.fails.until - this.now()) / 1000)} secondi.`);
+    this.#checkPin(newPin);
+    const rec = this.data.settings.find((x) => x.id === "recovery"); if (!rec) fail("Non c'è nessun codice di recupero salvato.");
+    if ((await hashPin(normCode(codice), rec.salt)) !== rec.hash) { if (++this.fails.n >= 5) this.fails = { n: 0, until: this.now() + 30000 }; fail("Codice di recupero non corretto."); }
+    this.fails = { n: 0, until: 0 }; let code;
+    await this.#tx(async (t) => {
+      const u = t.get("users", rec.userId); if (!u) fail("Amministratore non trovato.");
+      u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.pinHash = await hashPin(newPin, u.salt); u.attivo = true; t.put("users", u);
+      code = await this.#newRecovery(t, u.id);
+      this.#log(t, { type: "pin_recuperato", note: u.nome });
+    });
+    return code;
   }
   #checkPin(pin) { if (!/^\d{4,8}$/.test(String(pin))) fail("Il PIN deve avere da 4 a 8 numeri."); }
   async addUser({ nome, pin, ruolo = "operatore" }) {
-    this.#need("admin"); this.#checkPin(pin);
+    this.#need("admin"); if (pin) this.#checkPin(pin); // senza PIN: lo sceglie la persona al primo accesso
     nome = String(nome || "").trim(); if (!nome) fail("Scrivi il nome.");
     return this.#tx(async (t) => {
-      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      const u = t.put("users", { id: uid("u"), nome, ruolo, attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      const salt = pin ? hex(crypto.getRandomValues(new Uint8Array(16))) : null;
+      const u = t.put("users", { id: uid("u"), nome, ruolo, attivo: true, salt, pinHash: pin ? await hashPin(pin, salt) : null });
       this.#log(t, { type: "utente_creato", note: `${nome} (${ruolo})` });
       return u.id;
     });
@@ -123,10 +148,21 @@ export class Gestionale {
       this.#log(t, { type: "pin_cambiato", note: u.nome });
     });
   }
+  /** primo accesso di una persona creata senza PIN: sceglie lui il suo */
+  async setInitialPin(userId, pin) {
+    this.#checkPin(pin);
+    await this.#tx(async (t) => {
+      const u = t.get("users", userId); if (!u || !u.attivo) fail("Utente non valido.");
+      if (u.pinHash) fail("Il PIN è già stato scelto.");
+      u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.pinHash = await hashPin(pin, u.salt); t.put("users", u);
+      this.#log(t, { type: "pin_scelto", note: u.nome });
+    });
+  }
   async login(userId, pin) {
     if (this.now() < this.fails.until) fail(`Troppi tentativi. Riprova tra ${Math.ceil((this.fails.until - this.now()) / 1000)} secondi.`);
     const u = this.data.users.find((x) => x.id === userId && x.attivo);
     if (!u) fail("Utente non valido.");
+    if (!u.pinHash) fail("Questa persona deve ancora scegliere il suo PIN.");
     if ((await hashPin(String(pin), u.salt)) !== u.pinHash) {
       if (++this.fails.n >= 5) { this.fails = { n: 0, until: this.now() + 30000 }; }
       fail("PIN sbagliato.");
@@ -158,6 +194,23 @@ export class Gestionale {
       const c = t.put("customers", { id: uid("c"), nome, telefono: String(telefono).trim(), note, creato: this.now(), attivo: true });
       this.#log(t, { type: "cliente_creato", customerId: c.id, note: nome });
       return c.id;
+    });
+  }
+  async editCustomer(id, { nome, telefono = "", note = "" }) {
+    this.#need("base"); nome = String(nome || "").trim(); if (!nome) fail("Scrivi il nome del cliente.");
+    await this.#tx((t) => {
+      const c = t.get("customers", id); if (!c) fail("Cliente non trovato.");
+      const old = c.nome; Object.assign(c, { nome, telefono: String(telefono).trim(), note }); t.put("customers", c);
+      this.#log(t, { type: "cliente_modificato", customerId: id, note: old === nome ? nome : `${old} → ${nome}` });
+    });
+  }
+  /** archivia (non cancella): sparisce dalle ricerche; lo storico resta. Solo se non ha punti aperti. */
+  async archiveCustomer(id) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const c = t.get("customers", id); if (!c) fail("Cliente non trovato.");
+      if (t.all("riquadri").some((r) => r.customerId === id && r.stato === "aperto")) fail("Questo cliente ha ancora punti aperti: usali o azzerali prima.");
+      c.attivo = false; t.put("customers", c); this.#log(t, { type: "cliente_archiviato", customerId: id, note: c.nome });
     });
   }
   searchCustomers(q) {

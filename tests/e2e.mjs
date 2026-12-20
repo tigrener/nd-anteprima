@@ -18,7 +18,7 @@ await p.goto(URL); await p.waitForSelector("form[data-form=setup]");
 ok("primo avvio mostra la creazione amministratore");
 await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "9999"); await p.click("form button");
 assert.match(await p.textContent(".err"), /non sono uguali/); ok("PIN diversi rifiutati");
-await p.fill("[name=pin2]", "1234"); assert.equal(await p.inputValue("[name=pin]"), "1234"); await p.click("form button"); await p.waitForSelector("text=Nuovo accumulo");
+await p.fill("[name=pin2]", "1234"); assert.equal(await p.inputValue("[name=pin]"), "1234"); await p.click("form button"); await p.click("[data-act=ackrec]"); await p.waitForSelector("text=Nuovo accumulo");
 ok("amministratore creato, entrato nella home"); await shot("home");
 
 // cliente + 3 accumuli distinti

@@ -25,7 +25,7 @@ const waitFiles = async (n, ms = 8000) => { const t = Date.now(); while (files.l
 const home = async () => { while (await p.locator("text=‹ Indietro").count()) await p.click("text=‹ Indietro"); };
 const addAcc = async (punti) => { await home(); await p.click("text=Punti e buoni"); await p.click("[data-go=cliente]"); await p.click("[data-act=addriq]"); await modal({ punti }); };
 
-await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button");
+await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button"); await p.click("[data-act=ackrec]");
 await p.waitForSelector("text=Nuovo accumulo"); assert.equal(await p.locator("text=Nessun backup al sicuro").count(), 0); ok("senza dati non c'è l'allarme rosso");
 await addAcc(1000); await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro");
 await p.waitForSelector("text=Nessun backup al sicuro"); ok("con dati e nessun backup: avviso ROSSO in home"); await p.screenshot({ path: "/tmp/nd-avviso.png" });

@@ -13,8 +13,14 @@ Ultimo aggiornamento: 20/12/2026
 - Solo l'amministratore crea/modifica premi e movimenti di magazzino; gli operatori consegnano.
 - Velocità provata: 150 premi con foto, ricerca in ~30 ms, apertura catalogo ~110 ms, anche senza internet.
 
+- Codice di recupero (16 caratteri) mostrato una volta alla creazione dell'amministratore: serve per il PIN dimenticato (poi ne arriva uno nuovo). Gli altri utenti si creano SENZA PIN e lo scelgono al primo accesso.
+- Clienti modificabili e archiviabili (solo senza punti aperti).
+- Backup automatici: copie sull'iPad + Google Drive (docs/BACKUP.md) + avviso rosso. Provati con un finto Drive.
+- Pubblicazione: GitHub Pages da questo repository (workflow in .github), indirizzo https://tigrener.github.io/nd-gestionale/ — si aggiorna da solo a ogni push.
+- Difetti trovati e corretti dalle prove: azioni senza risultato che non aggiornavano lo schermo; file di backup scelto che andava perso se la pagina si ricaricava.
+
 ## Test
-- `node --test tests/core.test.mjs` (25 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs`.
+- `node --test tests/core.test.mjs` (40 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs` · `tests/backup-e2e.mjs` · `tests/accessi.mjs` · `tests/azioni.mjs`.
 
 ## Da fare
 - Provare su iPad vero (fotocamera, installazione sulla Home, stampa).

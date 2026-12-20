@@ -11,7 +11,7 @@ const pin = async (p, s) => { for (const d of s) await p.click(`[data-act=digit]
 
 // 1) preparo i dati e prendo il QR vero
 let c = await chromium.launchPersistentContext(prof, { viewport: { width: 820, height: 1180 } }); let p = c.pages()[0] || await c.newPage();
-await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button");
+await p.goto(URL); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button"); await p.click("[data-act=ackrec]");
 await p.click("text=Punti e buoni"); await p.click("[data-act=newcust]"); await modal(p, { nome: "Marco" });
 await p.click("[data-act=addriq]"); await modal(p, { punti: "24000", fish: "18" });
 await p.locator("[data-act=emetti]").click(); await p.click('.modal [data-x="1"]'); await p.waitForSelector(".qrbox");

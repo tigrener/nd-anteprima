@@ -9,7 +9,7 @@ const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per
 const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
 g.onChange = () => ab.markChange(); // ogni modifica → backup automatico dopo una pausa
 const $app = document.getElementById("app");
-const S = { view: "home", p: {}, pin: "", loginUser: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
+const S = { view: "home", p: {}, pin: "", loginUser: null, recovery: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
 window.__g = g; // per i test automatici
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -27,7 +27,8 @@ function bkBanner() {
 }
 const go = (view, p = {}) => { if (view === "impostazioni") { ab.listSnaps().then((l) => { S.snaps = l; if (S.view === "impostazioni") render(); }).catch(() => {}); navigator.storage?.persisted?.().then((v) => { S.persisted = v; if (S.view === "impostazioni") render(); }); } stopScan(); S.sheet = null; if (view !== "catalogo") { S.deliver = null; S.dlist = []; } S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
 function toast(msg, bad) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2600); }
-async function run(fn) { try { const r = await fn(); return r; } catch (e) { if (e instanceof AppError) toast(e.message, true); else { console.error(e); toast("Errore: " + e.message, true); } return undefined; } }
+/** esegue un'azione: ritorna il risultato, oppure `true` se è riuscita senza risultato, oppure `undefined` se c'è stato un errore (già mostrato) */
+async function run(fn) { try { const r = await fn(); return r === undefined ? true : r; } catch (e) { if (e instanceof AppError) toast(e.message, true); else { console.error(e); toast("Errore: " + e.message, true); } return undefined; } }
 
 /** finestra con campi; ritorna i valori oppure null se annullata */
 async function readPhoto(file) {
@@ -68,14 +69,20 @@ const confirmBox = async (t, note, ok = "Sì, conferma") => !!(await ask(t, [], 
 const top = (title, back = "home") => `<div class="top">${back ? `<button class="btn sm ghost" data-go="${back}">‹ Indietro</button>` : ""}<div class="t">${esc(title)}</div><span class="who">${esc(g.user?.nome || "")}</span>${g.user ? `<button class="btn sm ghost" data-act="logout">Esci</button>` : ""}</div>`;
 const err = () => (S.err ? `<div class="err">${esc(S.err)}</div>` : "");
 
+function vRecovery() {
+  return `<h1>🔑 Codice di recupero</h1><div class="card"><p><b>Scrivilo su un foglio</b> e tienilo al sicuro (non solo nel telefono). Serve se dimentichi il PIN dell'amministratore.</p>
+  <p class="code gold" style="text-align:center;font-size:30px;letter-spacing:2px;margin:18px 0">${esc(S.recovery.code)}</p>
+  <p class="mut">⚠️ <b>Non si può rivedere.</b> Se lo perdi e dimentichi il PIN, dovrai ripartire da un backup.</p>
+  <p><button class="btn pri" style="width:100%;min-height:64px;font-size:20px" data-act="ackrec">✅ Ho scritto il codice</button></p></div>`;
+}
 function vSetup() {
-  return `<h1>Benvenuto 👋</h1><div class="card"><p>Prima volta: crea l'<b>amministratore</b> (tu). Poi potrai aggiungere gli altri con il loro PIN.</p>
+  return `<h1>Benvenuto 👋</h1><div class="card"><p>Prima volta: crea l'<b>amministratore</b> (tu). Poi potrai aggiungere gli altri: ognuno sceglierà il suo PIN.</p>
   <form data-form="setup"><label>Il tuo nome</label><input name="nome" value="Riki" autocomplete="off"><label>Scegli un PIN (4-8 numeri)</label><input name="pin" type="password" inputmode="numeric" autocomplete="off"><label>Ripeti il PIN</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off">
   ${err()}<p><button class="btn pri" style="width:100%">Crea e inizia</button></p></form></div>`;
 }
 function vLogin() {
   const users = g.data.users.filter((u) => u.attivo);
-  if (!S.loginUser) return `<h1>${esc(g.settings.nomeAttivita)}</h1><p class="mut">Chi sei?</p><div class="users">${users.map((u) => `<button class="big" data-act="pickuser" data-id="${u.id}"><b>${esc(u.nome)}</b><span>${u.ruolo === "admin" ? "Amministratore" : "Operatore"}</span></button>`).join("")}</div>`;
+  if (!S.loginUser) return `<h1>${esc(g.settings.nomeAttivita)}</h1><p class="mut">Chi sei?</p><div class="users">${users.map((u) => `<button class="big" data-act="pickuser" data-id="${u.id}"><b>${esc(u.nome)}</b><span>${!u.pinHash ? "Primo accesso: scegli il PIN" : u.ruolo === "admin" ? "Amministratore" : "Operatore"}</span></button>`).join("")}</div><p style="text-align:center;margin-top:26px"><button class="btn ghost" data-act="forgot">🔑 Ho dimenticato il PIN</button></p>`;
   const u = users.find((x) => x.id === S.loginUser);
   return `<div class="top"><button class="btn sm ghost" data-act="pickuser" data-id="">‹ Cambia</button><div class="t">${esc(u?.nome)}</div></div><p class="dots">${"●".repeat(S.pin.length) || "&nbsp;"}</p>${err()}
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="btn" data-act="digit" data-d="${n}">${n}</button>`).join("")}<button class="btn" data-act="digit" data-d="C">C</button><button class="btn" data-act="digit" data-d="0">0</button><button class="btn pri" data-act="digit" data-d="OK">OK</button></div>`;
@@ -115,7 +122,7 @@ function vClienti() {
 function vCliente() {
   const id = S.p.id || null, c = id ? g.data.customers.find((x) => x.id === id) : null;
   const rs = g.data.riquadri.filter((r) => (r.customerId ?? null) === id).sort((a, b) => b.creato - a.creato);
-  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">somma dei riquadri aperti</div>${g.fishTotal(id) ? `<div class="eur">🎁 ${g.fishTotal(id)} buoni omaggio in totale${g.user.ruolo === "admin" && id ? ` · spesa stimata ${g.spesaCliente(id).toLocaleString("it-IT")} €` : ""}</div>` : ""}</div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">➕ Nuovo accumulo</button></div></div>
+  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">somma dei riquadri aperti</div>${g.fishTotal(id) ? `<div class="eur">🎁 ${g.fishTotal(id)} buoni omaggio in totale${g.user.ruolo === "admin" && id ? ` · spesa stimata ${g.spesaCliente(id).toLocaleString("it-IT")} €` : ""}</div>` : ""}</div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">➕ Nuovo accumulo</button></div>${c ? `<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editcust" data-id="${c.id}">✏️ Modifica cliente</button>${g.user.ruolo === "admin" ? `<button class="btn sm ghost" data-act="archivecust" data-id="${c.id}">🗄️ Archivia</button>` : ""}</div>` : ""}</div>
   <h2>Riquadri (ogni accumulo è separato)</h2>${rs.map((r) => riqCard(r, g.user.ruolo === "admin")).join("") || `<p class="mut">Ancora nessun accumulo.</p>`}`;
 }
 function vNuovo() {
@@ -142,7 +149,7 @@ function vConvalida() {
   return `${top("Convalida buono")}<div class="card"><label>Codice del buono (es. ND-ABCD-EFGH)</label><input id="code" autocapitalize="characters" autocomplete="off" placeholder="ND-····-····" style="font-size:26px;text-transform:uppercase">
   <p><button class="btn ok" style="width:100%" data-act="redeem" data-code="#">Controlla e convalida</button></p>${S.p.res ? `<div class="${S.p.res.ok ? "card sub" : "err"}">${S.p.res.html}</div>` : ""}</div>`;
 }
-const TIPI = { accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", fish_corrette: "Buoni omaggio corretti" };
+const TIPI = { accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", pin_recuperato: "PIN recuperato", pin_scelto: "PIN scelto", cliente_modificato: "Cliente modificato", cliente_archiviato: "Cliente archiviato", fish_corrette: "Buoni omaggio corretti" };
 function vStorico() {
   const es = g.history({ riquadroId: S.p.rid, limit: 300 });
   return `${top(S.p.rid ? "Storico del riquadro" : "Storico operazioni", S.p.rid ? "clienti" : "home")}<div class="card"><table><tr><th>Quando</th><th>Cosa</th><th>Punti</th><th>Chi</th><th>Dettagli</th></tr>${es.map((e) => `<tr><td>${dt(e.ts)}</td><td>${esc(TIPI[e.type] || e.type)}</td><td>${e.delta ? (e.delta > 0 ? "+" : "") + fmt(e.delta) : ""}</td><td>${esc(e.userName)}</td><td>${esc(e.note || "")}</td></tr>`).join("") || `<tr><td colspan=5 class="mut">Ancora niente.</td></tr>`}</table></div>`;
@@ -150,10 +157,10 @@ function vStorico() {
 function vImpostazioni() {
   const s = g.settings;
   return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato</label><input name="emailBuono" value="${esc(s.emailBuono ?? "")}"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
-  <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${!u.pinHash ? " · deve scegliere il PIN" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2>
    <p class="mut">Ultimo backup al sicuro: <b>${ago(Math.max(ab.status().lastFile, ab.status().lastCloud))}</b>${ab.status().cloud ? " (Drive automatico attivo)" : ""}</p>
-   <div class="row"><button class="btn pri" data-act="backup">💾 Salva file (condividi / File)</button>${ab.cloudConfigured ? `<button class="btn ok" data-act="cloudnow">☁️ Salva su Drive adesso</button>` : ""}<button class="btn" data-act="restore">♻️ Ripristina da file</button></div><input type="file" id="rf" accept=".json" hidden>
+   <div class="row"><button class="btn pri" data-act="backup">💾 Salva file (condividi / File)</button>${ab.cloudConfigured ? `<button class="btn ok" data-act="cloudnow">☁️ Salva su Drive adesso</button>` : ""}<button class="btn" data-act="restore">♻️ Ripristina da file</button></div>
    <p class="mut" style="font-size:14px">Spazio sull'iPad protetto dalla cancellazione automatica: <b>${S.persisted === null ? "controllo…" : S.persisted ? "sì ✅" : "non garantito ⚠️ (installa l'app dalla schermata Home)"}</b></p></div>
   <div class="card"><h2>☁️ Backup automatico su Google Drive</h2><p class="mut">Gratis. Ogni volta che c'è internet, i dati vengono copiati in una cartella del tuo Drive. Istruzioni: <b>docs/BACKUP.md</b>.</p>
    ${ab.status().cloudError ? `<div class="err">Ultimo errore: ${esc(ab.status().cloudError)}</div>` : ""}
@@ -241,7 +248,8 @@ function vInventario() {
 const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni };
 function render() {
   let html;
-  if (g.needsSetup) html = vSetup();
+  if (S.recovery) html = vRecovery();
+  else if (g.needsSetup) html = vSetup();
   else if (!g.user) html = vLogin();
   else {
     let v = S.view;
@@ -249,8 +257,8 @@ function render() {
     html = (VIEWS[v] || vHome)();
   }
   $app.innerHTML = html;
-  if (!g.needsSetup && g.user && S.view === "scan" && !S.p.res) setTimeout(startScan, 0);
-  if (S.sheet && g.user && !g.needsSetup) $app.insertAdjacentHTML("beforeend", sheetHtml());
+  if (!S.recovery && !g.needsSetup && g.user && S.view === "scan" && !S.p.res) setTimeout(startScan, 0);
+  if (!S.recovery && S.sheet && g.user && !g.needsSetup) $app.insertAdjacentHTML("beforeend", sheetHtml());
   const cq = document.getElementById("cq");
   if (cq) cq.oninput = () => { S.cat.q = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("cq"); n.focus(); n.setSelectionRange(pos, pos); };
   const q = document.getElementById("q");
@@ -265,7 +273,23 @@ async function download(name, text) {
 const PRIZE_FIELDS = (p) => [{ name: "nome", label: "Nome del premio", value: p?.nome }, { name: "punti", label: "Punti necessari", type: "number", mode: "numeric", value: p?.punti }, ...(p ? [] : [{ name: "qta", label: "Quanti pezzi hai adesso", type: "number", mode: "numeric", value: "0" }]), { name: "minimo", label: "Avvisami quando ne restano (o meno)", type: "number", mode: "numeric", value: p?.minimo ?? 2 }, { name: "categoria", label: "Categoria (facoltativa)", value: p?.categoria }, { name: "descrizione", label: "Descrizione (facoltativa)", type: "textarea", value: p?.descrizione }, { name: "foto", label: p?.foto ? "Foto (scegline un'altra per cambiarla)" : "Foto (scatta o scegli)", type: "photo", value: p?.foto }];
 const ACT = {
   logout: () => { g.logout(); S.pin = ""; S.loginUser = null; go("home"); },
-  pickuser: (d) => { S.loginUser = d.id || null; S.pin = ""; S.err = ""; render(); },
+  pickuser: async (d) => {
+    const u = g.data.users.find((x) => x.id === d.id);
+    if (u && !u.pinHash) { // primo accesso: sceglie lui il suo PIN
+      const v = await ask(`Ciao ${u.nome}! Scegli il tuo PIN`, [{ name: "pin", label: "PIN (da 4 a 8 numeri)", type: "password", mode: "numeric" }, { name: "pin2", label: "Scrivilo di nuovo", type: "password", mode: "numeric" }], "Salva il PIN", "Lo userai ogni volta per entrare. Non dirlo a nessuno.");
+      if (!v) return; if (v.pin !== v.pin2) return toast("I due PIN non sono uguali", true);
+      try { await g.setInitialPin(u.id, v.pin); await g.login(u.id, v.pin); S.loginUser = null; go("home"); } catch (e) { toast(e.message, true); } return;
+    }
+    S.loginUser = d.id || null; S.pin = ""; S.err = ""; render();
+  },
+  forgot: async () => {
+    const v = await ask("PIN dimenticato", [{ name: "code", label: "Codice di recupero (16 caratteri)" }, { name: "pin", label: "Nuovo PIN (4-8 numeri)", type: "password", mode: "numeric" }, { name: "pin2", label: "Nuovo PIN, di nuovo", type: "password", mode: "numeric" }], "Cambia PIN", "È il codice che hai scritto sul foglio quando hai creato l'amministratore.");
+    if (!v) return; if (v.pin !== v.pin2) return toast("I due PIN non sono uguali", true);
+    try { const nc = await g.resetAdminPin(v.code, v.pin); await g.login(g.data.settings.find((x) => x.id === "recovery").userId, v.pin); S.recovery = { code: nc }; render(); } catch (e) { toast(e.message, true); }
+  },
+  ackrec: () => { S.recovery = null; go("home"); },
+  editcust: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); const v = await ask("Modifica cliente", [{ name: "nome", label: "Nome", value: c.nome }, { name: "telefono", label: "Telefono", type: "tel", value: c.telefono }], "Salva"); if (v && (await run(() => g.editCustomer(d.id, v))) !== undefined) { toast("Cliente salvato"); render(); } },
+  archivecust: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); if (!(await confirmBox("Archiviare il cliente?", `${c.nome} sparisce dalle ricerche, ma lo storico resta.`, "Archivia"))) return; try { await g.archiveCustomer(d.id); toast("Cliente archiviato"); go("clienti"); } catch (e) { toast(e.message, true); } },
   digit: async (d) => {
     const k = d.d; if (k === "C") S.pin = ""; else if (k !== "OK") S.pin += k;
     if (k === "OK" || S.pin.length >= 8) {
@@ -303,8 +327,8 @@ const ACT = {
     try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }
   },
-  newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
-  pinuser: async (d) => { const v = await ask("Nuovo PIN", [{ name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }]); if (!v) return; await run(() => g.changePin(d.id, v.pin)).then((r) => r === undefined && toast("PIN cambiato")); },
+  newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN — lascia VUOTO: lo sceglie la persona al primo accesso", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
+  pinuser: async (d) => { const v = await ask("Nuovo PIN", [{ name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }]); if (!v) return; await run(() => g.changePin(d.id, v.pin)).then((r) => r !== undefined && toast("PIN cambiato")); },
   toggleuser: async (d) => { const u = g.data.users.find((x) => x.id === d.id); await run(() => g.setUserActive(d.id, !u.attivo)); render(); },
   backup: async () => {
     const json = await run(() => g.exportBackup()); if (!json) return;
@@ -342,12 +366,12 @@ document.addEventListener("submit", async (e) => {
   if (f.dataset.form === "setup") {
     const showErr = (m) => { let e = f.querySelector(".err"); if (!e) { e = document.createElement("div"); e.className = "err"; f.querySelector("p").before(e); } e.textContent = m; }; // senza svuotare i campi
     if (d.pin !== d.pin2) return showErr("I due PIN non sono uguali.");
-    try { await g.createFirstAdmin(d.nome, d.pin); await g.login(g.data.users[0].id, d.pin); go("home"); } catch (x) { showErr(x.message); }
+    try { const code = await g.createFirstAdmin(d.nome, d.pin); await g.login(g.data.users[0].id, d.pin); S.recovery = { code }; render(); } catch (x) { showErr(x.message); }
   } else if (f.dataset.form === "cloud") {
     ab.setCloud(d.url, d.token); if (!ab.cloudConfigured) { toast("Scrivi indirizzo e codice", true); return render(); }
     try { await ab.ping(); toast("Collegamento riuscito ✅"); ab.markChange(); ab.run({ force: true }).then(render); } catch (x) { toast(x.message, true); }
     render();
-  } else if (f.dataset.form === "settings") { if ((await run(() => g.saveSettings(d))) === undefined) toast("Impostazioni salvate"); render(); }
+  } else if (f.dataset.form === "settings") { if ((await run(() => g.saveSettings(d))) !== undefined) toast("Impostazioni salvate"); render(); }
 });
 
 // ---------- avvio ----------
