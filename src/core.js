@@ -1,0 +1,292 @@
+// NIGHT AND DAY CLAUDI — gestionale: logica (punti, riquadri, buoni, utenti, backup)
+// Nessuna grafica qui dentro: così si può testare. I dati stanno in un "archivio" (db.js).
+
+export const STORES = ["users", "customers", "riquadri", "vouchers", "ledger", "settings"];
+export const DEFAULT_SETTINGS = {
+  id: "main",
+  nomeAttivita: "Night and Day Claudi",
+  puntiPerEuro: 1000,
+  scadenzaGiorni: 0, // 0 = i buoni non scadono
+};
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
+
+export class AppError extends Error {}
+const fail = (m) => { throw new AppError(m); };
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+function uid(prefix) {
+  const a = crypto.getRandomValues(new Uint8Array(8));
+  return prefix + "_" + Date.now().toString(36) + hex(a);
+}
+async function hashPin(pin, saltHex) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256));
+}
+function randomCode(prefix) {
+  const a = crypto.getRandomValues(new Uint8Array(8));
+  const c = [...a].map((b) => ALPHABET[b % ALPHABET.length]).join("");
+  return `${prefix}-${c.slice(0, 4)}-${c.slice(4)}`;
+}
+export const normCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export class Gestionale {
+  /** @param db archivio con load(), commit(changes) */
+  constructor(db, now = () => Date.now()) {
+    this.db = db; this.now = now; this.data = null; this.queue = Promise.resolve();
+    this.user = null; this.fails = { n: 0, until: 0 }; this.seq = 0;
+  }
+  async init() {
+    this.data = await this.db.load();
+    for (const s of STORES) this.data[s] ||= [];
+    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0));
+    if (!this.data.settings.length) await this.#tx((t) => t.put("settings", { ...DEFAULT_SETTINGS }));
+  }
+  get settings() { return this.data.settings.find((s) => s.id === "main") || DEFAULT_SETTINGS; }
+  get needsSetup() { return !this.data.users.length; }
+
+  // ---- transazioni: una alla volta, scritte su disco PRIMA di cambiare la memoria ----
+  #tx(fn) {
+    const run = async () => {
+      const changes = []; const draft = new Map();
+      const find = (s, id) => draft.get(s + "|" + id) ?? this.data[s].find((r) => r.id === id);
+      const t = {
+        get: (s, id) => { const r = find(s, id); return r ? structuredClone(r) : null; },
+        all: (s) => this.data[s].map((r) => draft.get(s + "|" + r.id) ?? r),
+        put: (s, rec) => { rec = structuredClone(rec); draft.set(s + "|" + rec.id, rec); changes.push({ store: s, rec }); return rec; },
+      };
+      const out = await fn(t);
+      if (changes.length) {
+        await this.db.commit(changes);
+        for (const { store, rec } of changes) {
+          const i = this.data[store].findIndex((r) => r.id === rec.id);
+          if (i >= 0) this.data[store][i] = rec; else this.data[store].push(rec);
+        }
+      }
+      return out;
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+  #need(perm) {
+    if (!this.user) fail("Devi prima entrare con il tuo PIN.");
+    const u = this.user;
+    const ok = u.ruolo === "admin" || (perm === "gialli" && u.gialli) || (perm === "base");
+    if (!ok) fail("Non hai il permesso per questa operazione.");
+  }
+  #log(t, e) {
+    const seq = ++this.seq; // progressivo: mantiene l'ordine anche nello stesso millisecondo
+    return t.put("ledger", { id: uid("op"), seq, ts: this.now(), userId: this.user?.id ?? null, userName: this.user?.nome ?? "sistema", ...e });
+  }
+
+  // ---- utenti e PIN ----
+  async createFirstAdmin(nome, pin) {
+    if (!this.needsSetup) fail("Esiste già un amministratore.");
+    this.#checkPin(pin);
+    await this.#tx(async (t) => {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      t.put("users", { id: uid("u"), nome: String(nome).trim() || "Amministratore", ruolo: "admin", gialli: true, attivo: true, salt, pinHash: await hashPin(pin, salt) });
+    });
+  }
+  #checkPin(pin) { if (!/^\d{4,8}$/.test(String(pin))) fail("Il PIN deve avere da 4 a 8 numeri."); }
+  async addUser({ nome, pin, ruolo = "operatore", gialli = false }) {
+    this.#need("admin"); this.#checkPin(pin);
+    nome = String(nome || "").trim(); if (!nome) fail("Scrivi il nome.");
+    return this.#tx(async (t) => {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const u = t.put("users", { id: uid("u"), nome, ruolo, gialli: ruolo === "admin" ? true : !!gialli, attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      this.#log(t, { type: "utente_creato", note: `${nome} (${ruolo})` });
+      return u.id;
+    });
+  }
+  async setUserActive(id, attivo) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const u = t.get("users", id); if (!u) fail("Utente non trovato.");
+      if (!attivo && u.ruolo === "admin" && t.all("users").filter((x) => x.ruolo === "admin" && x.attivo && x.id !== id).length === 0) fail("Deve restare almeno un amministratore attivo.");
+      u.attivo = attivo; t.put("users", u);
+      this.#log(t, { type: attivo ? "utente_attivato" : "utente_disattivato", note: u.nome });
+    });
+  }
+  async changePin(id, newPin) {
+    if (!this.user || (this.user.ruolo !== "admin" && this.user.id !== id)) fail("Non hai il permesso.");
+    this.#checkPin(newPin);
+    await this.#tx(async (t) => {
+      const u = t.get("users", id); if (!u) fail("Utente non trovato.");
+      u.salt = hex(crypto.getRandomValues(new Uint8Array(16))); u.pinHash = await hashPin(newPin, u.salt); t.put("users", u);
+      this.#log(t, { type: "pin_cambiato", note: u.nome });
+    });
+  }
+  async login(userId, pin) {
+    if (this.now() < this.fails.until) fail(`Troppi tentativi. Riprova tra ${Math.ceil((this.fails.until - this.now()) / 1000)} secondi.`);
+    const u = this.data.users.find((x) => x.id === userId && x.attivo);
+    if (!u) fail("Utente non valido.");
+    if ((await hashPin(String(pin), u.salt)) !== u.pinHash) {
+      if (++this.fails.n >= 5) { this.fails = { n: 0, until: this.now() + 30000 }; }
+      fail("PIN sbagliato.");
+    }
+    this.fails = { n: 0, until: 0 }; this.user = u; return u;
+  }
+  logout() { this.user = null; }
+
+  // ---- impostazioni ----
+  async saveSettings(p) {
+    this.#need("admin");
+    const pe = Number(p.puntiPerEuro), sc = Number(p.scadenzaGiorni ?? 0);
+    if (!(pe > 0)) fail("La conversione punti/euro deve essere maggiore di zero.");
+    if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
+    await this.#tx((t) => {
+      const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc };
+      t.put("settings", n);
+      this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
+    });
+  }
+  euro(punti) { return punti / this.settings.puntiPerEuro; }
+
+  // ---- clienti (facoltativi) ----
+  async addCustomer({ nome, telefono = "", note = "" }) {
+    this.#need("base"); nome = String(nome || "").trim(); if (!nome) fail("Scrivi il nome del cliente.");
+    return this.#tx((t) => {
+      const c = t.put("customers", { id: uid("c"), nome, telefono: String(telefono).trim(), note, creato: this.now(), attivo: true });
+      this.#log(t, { type: "cliente_creato", customerId: c.id, note: nome });
+      return c.id;
+    });
+  }
+  searchCustomers(q) {
+    q = String(q || "").toLowerCase().trim();
+    return this.data.customers.filter((c) => c.attivo && (!q || (c.nome + " " + c.telefono).toLowerCase().includes(q)))
+      .sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+  /** saldo = somma dei punti ancora disponibili nei riquadri del cliente (null = clienti occasionali) */
+  balance(customerId = null) {
+    return this.data.riquadri.filter((r) => (r.customerId ?? null) === customerId && r.stato === "aperto").reduce((s, r) => s + r.residuo, 0);
+  }
+
+  // ---- riquadri (ogni accumulo resta separato) ----
+  async addRiquadro({ customerId = null, punti, nota = "" }) {
+    this.#need("base"); punti = Number(punti);
+    if (!Number.isInteger(punti) || punti <= 0) fail("I punti devono essere un numero intero maggiore di zero.");
+    return this.#tx((t) => {
+      if (customerId && !t.get("customers", customerId)) fail("Cliente non trovato.");
+      const r = t.put("riquadri", { id: uid("r"), customerId, iniziale: punti, residuo: punti, stato: "aperto", nota: String(nota), creato: this.now(), voucherId: null });
+      this.#log(t, { type: "accumulo", riquadroId: r.id, customerId, delta: punti, saldoRiquadro: punti, note: nota || "Nuovo accumulo" });
+      return r.id;
+    });
+  }
+  /** sottrazione (operatore, motivo obbligatorio) oppure correzione (solo admin, +/-) */
+  async adjustRiquadro(id, delta, motivo, tipo = "sottrazione") {
+    delta = Number(delta);
+    if (!Number.isInteger(delta) || delta === 0) fail("Scrivi un numero di punti intero e diverso da zero.");
+    motivo = String(motivo || "").trim(); if (!motivo) fail("Scrivi il motivo.");
+    if (tipo === "correzione") this.#need("admin"); else { this.#need("base"); if (delta > 0) fail("Per aggiungere punti usa un nuovo accumulo o una correzione."); }
+    return this.#tx((t) => {
+      const r = t.get("riquadri", id); if (!r) fail("Riquadro non trovato.");
+      if (r.stato !== "aperto") fail("Questo riquadro è già stato trasformato in buono o chiuso.");
+      if (r.residuo + delta < 0) fail("Punti insufficienti nel riquadro.");
+      r.residuo += delta; if (r.residuo === 0) r.stato = "esaurito"; t.put("riquadri", r);
+      this.#log(t, { type: tipo, riquadroId: id, customerId: r.customerId, delta, saldoRiquadro: r.residuo, note: motivo });
+      return r.residuo;
+    });
+  }
+
+  // ---- buoni ----
+  voucherStatus(v) {
+    if (v.stato === "disponibile" && v.scade && this.now() > v.scade) return "scaduto";
+    return v.stato;
+  }
+  #newCode(t, prefix) {
+    for (let i = 0; i < 20; i++) { const c = randomCode(prefix); if (!t.all("vouchers").some((v) => v.codice === c)) return c; }
+    fail("Non riesco a generare un codice unico, riprova.");
+  }
+  /** buono premio: prende TUTTI i punti rimasti di UN riquadro */
+  async issueVoucher(riquadroId) {
+    this.#need("base");
+    return this.#tx((t) => {
+      const r = t.get("riquadri", riquadroId); if (!r) fail("Riquadro non trovato.");
+      if (r.stato !== "aperto" || r.residuo <= 0) fail("Da questo riquadro non si può emettere un buono.");
+      const s = t.get("settings", "main") || DEFAULT_SETTINGS, ts = this.now();
+      const v = t.put("vouchers", {
+        id: uid("v"), codice: this.#newCode(t, "ND"), kind: "premio", punti: r.residuo, riquadroId: r.id, customerId: r.customerId,
+        stato: "disponibile", emesso: ts, scade: s.scadenzaGiorni > 0 ? ts + s.scadenzaGiorni * 86400000 : null, usato: null, usatoDa: null, motivo: "",
+      });
+      const punti = r.residuo; r.residuo = 0; r.stato = "convertito"; r.voucherId = v.id; t.put("riquadri", r);
+      this.#log(t, { type: "buono_emesso", riquadroId: r.id, customerId: r.customerId, voucherId: v.id, delta: -punti, saldoRiquadro: 0, note: v.codice });
+      return v.id;
+    });
+  }
+  /** buono giallo: solo uso interno, non legato a clienti, permesso speciale */
+  async issueYellow({ punti, motivo }) {
+    this.#need("gialli"); punti = Number(punti);
+    if (!Number.isInteger(punti) || punti <= 0) fail("I punti devono essere un numero intero maggiore di zero.");
+    motivo = String(motivo || "").trim(); if (!motivo) fail("Scrivi a cosa serve il buono giallo.");
+    return this.#tx((t) => {
+      const v = t.put("vouchers", { id: uid("v"), codice: this.#newCode(t, "NY"), kind: "giallo", punti, riquadroId: null, customerId: null, stato: "disponibile", emesso: this.now(), scade: null, usato: null, usatoDa: null, motivo });
+      this.#log(t, { type: "giallo_emesso", voucherId: v.id, delta: 0, note: `${v.codice} · ${punti} punti · ${motivo}` });
+      return v.id;
+    });
+  }
+  findVoucher(codice) {
+    const n = normCode(codice); return this.data.vouchers.find((v) => normCode(v.codice) === n) || null;
+  }
+  /** convalida ATOMICA: la lettura e la scrittura avvengono nella stessa transazione, una alla volta */
+  async redeemVoucher(codice) {
+    this.#need("base");
+    return this.#tx((t) => {
+      const n = normCode(codice);
+      const v = t.all("vouchers").find((x) => normCode(x.codice) === n);
+      if (!v) fail("Buono non riconosciuto: potrebbe essere falso.");
+      if (v.kind === "giallo" && !(this.user.ruolo === "admin" || this.user.gialli)) fail("Questo buono è solo per uso interno.");
+      const st = this.voucherStatus(v);
+      if (st === "utilizzato") fail(`Buono GIÀ UTILIZZATO il ${new Date(v.usato).toLocaleString("it-IT")}.`);
+      if (st === "annullato") fail("Buono ANNULLATO.");
+      if (st === "scaduto") fail("Buono SCADUTO.");
+      const copy = t.get("vouchers", v.id); copy.stato = "utilizzato"; copy.usato = this.now(); copy.usatoDa = this.user.nome; t.put("vouchers", copy);
+      this.#log(t, { type: "buono_utilizzato", voucherId: v.id, customerId: v.customerId, delta: 0, note: `${v.codice} · ${v.punti} punti` });
+      return copy;
+    });
+  }
+  async cancelVoucher(id, motivo) {
+    this.#need("admin"); motivo = String(motivo || "").trim(); if (!motivo) fail("Scrivi il motivo dell'annullamento.");
+    return this.#tx((t) => {
+      const v = t.get("vouchers", id); if (!v) fail("Buono non trovato.");
+      if (v.stato !== "disponibile") fail("Si può annullare solo un buono ancora disponibile.");
+      v.stato = "annullato"; v.motivo = (v.motivo ? v.motivo + " | " : "") + "Annullato: " + motivo; t.put("vouchers", v);
+      if (v.riquadroId) { // i punti tornano nel riquadro d'origine
+        const r = t.get("riquadri", v.riquadroId);
+        if (r) { r.residuo = v.punti; r.stato = "aperto"; r.voucherId = null; t.put("riquadri", r); }
+      }
+      this.#log(t, { type: "buono_annullato", voucherId: id, riquadroId: v.riquadroId, customerId: v.customerId, delta: v.riquadroId ? v.punti : 0, note: `${v.codice} · ${motivo}` });
+    });
+  }
+  /** elenco buoni visibili all'area clienti: MAI i gialli */
+  customerVouchers(customerId) {
+    return this.data.vouchers.filter((v) => v.kind === "premio" && v.customerId === customerId);
+  }
+
+  // ---- storico ----
+  history({ riquadroId, customerId, limit = 500 } = {}) {
+    return this.data.ledger.filter((e) => (!riquadroId || e.riquadroId === riquadroId) && (!customerId || e.customerId === customerId))
+      .sort((a, b) => b.ts - a.ts || (b.seq || 0) - (a.seq || 0)).slice(0, limit);
+  }
+
+  // ---- backup ----
+  exportBackup() {
+    this.#need("admin");
+    return JSON.stringify({ app: "nd-gestionale", versione: 1, creato: this.now(), dati: Object.fromEntries(STORES.map((s) => [s, this.data[s]])) });
+  }
+  /** ripristino: PRIMA ritorna una copia di sicurezza dei dati attuali (da salvare), poi sostituisce */
+  async importBackup(json) {
+    this.#need("admin");
+    let b; try { b = JSON.parse(json); } catch { fail("Il file di backup non è valido."); }
+    if (b?.app !== "nd-gestionale" || !b.dati) fail("Questo non è un backup di Night and Day Claudi.");
+    for (const s of STORES) if (!Array.isArray(b.dati[s])) fail(`Backup incompleto (manca ${s}).`);
+    if (!b.dati.users.some((u) => u.ruolo === "admin" && u.attivo)) fail("Backup senza amministratore attivo.");
+    const sicurezza = this.exportBackup();
+    await this.db.replaceAll(b.dati);
+    this.data = structuredClone(b.dati); this.user = null;
+    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0));
+    return sicurezza;
+  }
+}

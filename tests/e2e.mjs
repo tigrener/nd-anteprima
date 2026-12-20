@@ -1,0 +1,87 @@
+// Prova completa nel browser (iPad). Uso: node tests/e2e.mjs  (serve un server su :8765)
+import { createRequire } from "node:module";
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+import assert from "node:assert/strict";
+
+const URL = "http://localhost:8765/";
+const b = await chromium.launch();
+const ctx = await b.newContext({ ...devices["iPad (gen 7)"], acceptDownloads: true });
+const p = await ctx.newPage();
+const errors = []; p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+const ok = (m) => console.log("✔", m);
+const shot = (n) => p.screenshot({ path: `/tmp/nd-${n}.png` });
+const modal = async (vals, btn) => { for (const [k, v] of Object.entries(vals)) { const el = p.locator(`.modal [name=${k}]`); if ((await el.evaluate((e) => e.tagName)) === "SELECT") await el.selectOption(v); else await el.fill(v); } await p.click(`.modal [data-x="1"]`); };
+const pin = async (s) => { for (const d of s) await p.click(`[data-act=digit][data-d="${d}"]`); await p.click(`[data-act=digit][data-d=OK]`); };
+const toastTxt = async () => (await p.textContent("#toast")).trim();
+
+await p.goto(URL); await p.waitForSelector("form[data-form=setup]");
+ok("primo avvio mostra la creazione amministratore");
+await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "9999"); await p.click("form button");
+assert.match(await p.textContent(".err"), /non sono uguali/); ok("PIN diversi rifiutati");
+await p.fill("[name=pin2]", "1234"); assert.equal(await p.inputValue("[name=pin]"), "1234"); await p.click("form button"); await p.waitForSelector("text=Nuovo accumulo");
+ok("amministratore creato, entrato nella home"); await shot("home");
+
+// cliente + 3 accumuli distinti
+await p.click("text=Punti e buoni"); await p.click("[data-act=newcust]"); await modal({ nome: "Luca Rossi" });
+await p.waitForSelector("text=Luca Rossi");
+for (const n of ["5000", "3000", "10000"]) { await p.click("[data-act=addriq]"); await modal({ punti: n }); await p.waitForSelector(`.pts:has-text("${n.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ")`); }
+assert.equal(await p.locator(".card.sub").count(), 3); assert.match(await p.textContent(".pts"), /18\.000/);
+ok("3 accumuli separati (5.000 + 3.000 + 10.000), saldo 18.000"); await shot("cliente");
+
+// sottrazione con motivo
+await p.locator("[data-act=sottrai]").nth(0).click(); await modal({ punti: "500", motivo: "peluche" });
+await p.waitForTimeout(200); assert.match(await p.textContent(".pts"), /17\.500/); ok("sottrazione con motivo, saldo 17.500");
+
+// emissione buono
+const riqVisibile = p.locator(".card.sub", { hasText: "3.000" });
+await riqVisibile.locator("[data-act=emetti]").click(); await p.click('.modal [data-x="1"]');
+await p.waitForSelector(".code"); const codice = (await p.textContent(".code")).trim();
+assert.match(codice, /^ND-[A-Z2-9]{4}-[A-Z2-9]{4}$/); ok("buono emesso " + codice); await shot("buono");
+
+// convalida: ok, poi secondo tentativo bloccato
+await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Convalida buono");
+await p.fill("#code", codice.toLowerCase()); await p.click("[data-act=redeem]"); await p.click('.modal [data-x="1"]');
+await p.waitForSelector("text=CONVALIDATO"); ok("buono convalidato");
+await p.fill("#code", codice); await p.click("[data-act=redeem]");
+await p.waitForSelector(".modal"); await p.click('.modal [data-x="1"]');
+await p.waitForSelector("text=GIÀ UTILIZZATO"); ok("secondo utilizzo rifiutato"); await shot("gia-usato");
+await p.fill("#code", "ND-AAAA-BBBB"); await p.click("[data-act=redeem]"); await p.waitForSelector("text=non riconosciuto"); ok("codice falso rifiutato");
+
+// operatore + gialli
+await p.click("text=‹ Indietro"); await p.click("text=Impostazioni");
+await p.click("[data-act=newuser]"); await modal({ nome: "Mamma", pin: "5678", ruolo: "operatore", gialli: "0" }); await p.waitForSelector("text=Mamma");
+await p.click("text=‹ Indietro"); await p.click("[data-act=logout]"); await p.waitForSelector("text=Chi sei?");
+await p.click("[data-act=pickuser]:has-text('Mamma')"); await pin("5678"); await p.waitForSelector("text=Nuovo accumulo");
+assert.equal(await p.locator("text=Buoni gialli").count(), 0); assert.equal(await p.locator("text=Impostazioni").count(), 0);
+ok("operatore: niente buoni gialli, niente impostazioni");
+await p.click("[data-act=logout]");
+
+// persistenza + offline
+await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234"); await p.waitForSelector("text=Nuovo accumulo");
+await p.reload(); await p.waitForSelector("text=Chi sei?"); ok("dopo la ricarica il login è richiesto di nuovo");
+await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234"); await p.click("text=Punti e buoni"); await p.click(".card:has-text(\"Luca Rossi\") [data-go=cliente]");
+assert.equal(await p.locator(".card.sub").count(), 3); ok("dati ancora presenti dopo la ricarica");
+await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
+await ctx.setOffline(true); await p.reload(); await p.waitForSelector("text=Chi sei?"); ok("app aperta SENZA internet");
+await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234"); await p.click("text=Punti e buoni"); await p.click(".card:has-text(\"Luca Rossi\") [data-go=cliente]");
+await p.click("[data-act=addriq]"); await modal({ punti: "2000", nota: "offline" }); await p.waitForSelector('.pts:has-text("2.000")');
+ok("nuovo accumulo registrato SENZA internet"); await ctx.setOffline(false);
+
+// backup + ripristino
+await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Impostazioni");
+const [dl] = await Promise.all([p.waitForEvent("download"), p.click("[data-act=backup]")]);
+const path = await dl.path(); const fs = await import("node:fs"); const bk = JSON.parse(fs.readFileSync(path, "utf8"));
+assert.equal(bk.app, "nd-gestionale"); assert.equal(bk.dati.riquadri.length, 4); ok("backup scaricato (4 riquadri)");
+await p.evaluate(() => window.__g.exportBackup()); // sanity
+await p.click("text=‹ Indietro"); await p.click("text=Nuovo accumulo"); await p.click("[data-act=addriq]"); await modal({ punti: "777" });
+await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Impostazioni");
+await p.setInputFiles("#rf", path); await p.click('.modal [data-x="1"]'); await p.waitForSelector("text=Chi sei?");
+await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234");
+const n = await p.evaluate(() => window.__g.data.riquadri.length); assert.equal(n, 4); ok("ripristino backup: tornato a 4 riquadri (777 cancellato)");
+
+// storico
+await p.click("text=Storico operazioni"); await p.waitForSelector("table");
+const righe = await p.locator("table tr").count(); assert.ok(righe > 8); ok(`storico con ${righe - 1} operazioni`); await shot("storico");
+
+assert.deepEqual(errors.filter((e) => !/favicon/.test(e)), []); ok("nessun errore nella console");
+await b.close(); console.log("\nTUTTO OK");
