@@ -73,3 +73,5 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 6px;b
 textarea{resize:vertical}
 
 .pz.bozza .pp{color:var(--mut)}.pz.bozza .ps{color:#ffb347}
+
+.guida{margin:6px 0 0;padding-left:24px;font-size:19px;line-height:1.5}.guida li{margin:7px 0}

@@ -100,6 +100,7 @@ function vHome() {
   ${B("storico", "🕘 Storico operazioni", "Tutto quello che è stato fatto")}
   ${B("catalogo", "🎁 Catalogo premi", `${g.listPrizes().length} premi`)}
   ${B("inventario", "📦 Inventario", g.lowStock().length ? `⚠️ ${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
+  ${B("guida", "❓ Guida", "Come si usa, passo passo")}
   ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>`;
 }
 function riqCard(r, canAdmin) {
@@ -246,7 +247,26 @@ function vInventario() {
    <h2>Storico movimenti</h2><div class="chips">${CHIP(!S.inv.tipo, "invfilter", 'data-k="tipo" data-v=""', "Tutti")}${Object.entries(MOV).map(([k, v]) => CHIP(S.inv.tipo === k, "invfilter", `data-k="tipo" data-v="${k}"`, v)).join("")}</div>
    <div class="card"><table><tr><th>Quando</th><th>Premio</th><th>Tipo</th><th>Pezzi</th><th>Resta</th><th>Chi</th><th>Motivo</th></tr>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(m.nome)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>${m.saldo}</td><td>${esc(m.userName)}</td><td>${esc(m.motivo)}</td></tr>`).join("") || `<tr><td colspan=7 class="mut">Ancora nessun movimento.</td></tr>`}</table></div>`;
 }
-const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni };
+function vGuida() {
+  const G = (t, steps, extra = "") => `<div class="card"><h2 style="margin-top:0">${t}</h2><ol class="guida">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>${extra}</div>`;
+  return `${top("Guida")}<p class="mut">Tocca “Indietro” per tornare. Se ti blocchi, chiedi a Riccardo.</p>
+  ${G("1. Il cliente ha fatto dei punti", ["Dalla home tocca <b>➕ Nuovo accumulo</b>.", "Scegli <b>Cliente occasionale</b> (senza nome) oppure cerca il cliente.", "Scrivi i <b>punti</b> totalizzati e i <b>buoni omaggio</b> usati in quella giocata.", "Tocca <b>Aggiungi</b>. Ogni giocata resta separata dalle altre."])}
+  ${G("2. Dare il buono al cliente", ["Vai in <b>👥 Punti e buoni</b> e apri il cliente.", "Sul riquadro della giocata tocca <b>🎟️ Emetti buono</b> e conferma.", "Si apre il buono con il <b>QR</b>. Tocca <b>🖨️ Stampa</b>.", "Consegna il tagliandino al cliente. <b>Un buono vale una sola volta.</b>"])}
+  ${G("3. Il cliente porta il buono", ["Dalla home tocca <b>📷 Scansiona QR</b> e inquadra il QR del tagliandino.", "Sullo schermo vedi i <b>punti</b> e i buoni omaggio. Controlla che sia scritto <b>Buono valido</b>.", "Tocca <b>✅ Convalida buono</b>: da ora non si può più riusare.", "Tocca <b>🎁 Consegna premi</b> e scegli il premio: i pezzi si scalano da soli."], `<p class="mut">Se il QR non si legge: <b>⌨️ Scrivi il codice</b> e scrivi il codice sotto il QR.</p>`)}
+  ${G("4. Consegnare un premio (senza buono)", ["Apri <b>🎁 Catalogo premi</b> e tocca il premio.", "Tocca <b>🎁 Consegna 1</b> e conferma."])}
+  ${G("5. A fine serata", ["Controlla in home la scritta <b>“Ultimo backup al sicuro”</b>: deve essere verde.", "Se è <b>rossa</b>, Riccardo tocca <b>Salva ora</b>."])}
+  <div class="card"><h2 style="margin-top:0">Se qualcosa non va</h2><table>
+   <tr><td><b>“GIÀ UTILIZZATO”</b></td><td>Il buono è già stato incassato. Non consegnare niente e chiama Riccardo.</td></tr>
+   <tr><td><b>“Buono non riconosciuto”</b></td><td>Potrebbe essere falso. Non consegnare niente.</td></tr>
+   <tr><td><b>Premio ESAURITO</b></td><td>Non ci sono più pezzi: proponi un altro premio.</td></tr>
+   <tr><td><b>Ho sbagliato i punti</b></td><td>Solo Riccardo può correggere (Punti e buoni → Correggi). Resta scritto nello storico.</td></tr>
+   <tr><td><b>PIN dimenticato</b></td><td>Chiedi a Riccardo di cambiarlo. Se è lui a dimenticarlo: “Ho dimenticato il PIN” e il codice del foglio.</td></tr></table></div>
+  <div class="card"><h2 style="margin-top:0">⚠️ Cose da NON fare</h2><ul class="guida">
+   <li>Non cancellare i “dati dei siti web” di Safari e non eliminare l'icona dell'app: <b>si perdono i dati</b>.</li>
+   <li>Non usare l'app su un altro iPad o telefono per i dati veri: ognuno ha i suoi.</li>
+   <li>Non dire a nessuno il tuo PIN.</li></ul></div>`;
+}
+const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, guida: vGuida, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni };
 function render() {
   let html;
   if (S.recovery) html = vRecovery();
