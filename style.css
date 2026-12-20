@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 6px;b
 .ticket{position:relative;aspect-ratio:150/55;padding:1.6cqw;background:#fff;box-sizing:border-box}
 .tf{position:absolute;inset:1.4cqw;border:.9cqw double #000;border-radius:1cqw;box-sizing:border-box;display:grid;grid-template-columns:20cqw 1fr 26cqw;gap:1.4cqw;align-items:center;padding:1cqw 2cqw 5.2cqw}
 .tf::before{content:"";position:absolute;inset:.5cqw;border:.25cqw solid #000;border-radius:.6cqw;pointer-events:none}
-.tl{text-align:center}.tl img{width:18.5cqw;height:auto;display:block;margin:0 auto;border-radius:50%}
+.tl{text-align:center}.tl img{width:19cqw;height:auto;display:block;margin:0 auto}
 .tno{font:700 2.2cqw ui-monospace,Menlo,monospace;margin-top:.6cqw}
 .tm{text-align:center;min-width:0}.tn{font:900 5.1cqw/1 Georgia,serif;white-space:nowrap}
 .ts{font:italic 2.2cqw Georgia,serif;margin:.5cqw 0 .2cqw}.te{font:600 1.9cqw Arial,sans-serif;margin-bottom:.8cqw}
