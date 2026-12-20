@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = {
   puntiPerEuro: 1000,
   scadenzaGiorni: 0, // 0 = i buoni non scadono
   euroPerFish: 5, // INTERNO: un buono omaggio = 5 euro spesi dal cliente
+  emailBuono: "rikiclaudi00@gmail.com",
   testoBuono: "Richiedi i ticket per partecipare alle nostre lotterie gratuite del venerdì e sabato",
 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
@@ -44,7 +45,7 @@ export class Gestionale {
     this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0));
     if (!this.data.settings.length) await this.#tx((t) => t.put("settings", { ...DEFAULT_SETTINGS }));
   }
-  get settings() { return this.data.settings.find((s) => s.id === "main") || DEFAULT_SETTINGS; }
+  get settings() { return { ...DEFAULT_SETTINGS, ...(this.data.settings.find((s) => s.id === "main") || {}) }; }
   get needsSetup() { return !this.data.users.length; }
 
   // ---- transazioni: una alla volta, scritte su disco PRIMA di cambiare la memoria ----
@@ -141,7 +142,7 @@ export class Gestionale {
     if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
     await this.#tx((t) => {
       const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
-      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim() };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim(), emailBuono: String(p.emailBuono ?? old.emailBuono ?? "").trim() };
       t.put("settings", n);
       this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
     });
