@@ -19,8 +19,8 @@ export class IdbDb {
   async #open() {
     if (this.db) return this.db;
     this.db = await new Promise((res, rej) => {
-      const rq = indexedDB.open(this.name, 1);
-      rq.onupgradeneeded = () => { for (const s of STORES) rq.result.createObjectStore(s, { keyPath: "id" }); };
+      const rq = indexedDB.open(this.name, 2); // v2: catalogo e movimenti
+      rq.onupgradeneeded = () => { for (const s of STORES) if (!rq.result.objectStoreNames.contains(s)) rq.result.createObjectStore(s, { keyPath: "id" }); }; // non tocca i dati esistenti
       rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
     });
     return this.db;

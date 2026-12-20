@@ -211,3 +211,74 @@ test("i buoni hanno un numero progressivo", async () => {
   const i1 = await g.issueVoucher(a), i2 = await g.issueVoucher(b);
   assert.deepEqual([i1, i2].map((i) => g.data.vouchers.find((v) => v.id === i).numero), [1, 2]);
 });
+
+// ---------- catalogo premi e inventario ----------
+test("catalogo: solo admin crea/modifica/archivia; i premi hanno SOLO punti (nessun euro)", async () => {
+  const { g, opId } = await setup();
+  const id = await g.addPrize({ nome: "Peluche delfino", descrizione: "Blu, morbido", punti: 10000, qta: 5, categoria: "Peluche" });
+  const p = g.data.prizes.find((x) => x.id === id);
+  assert.equal(p.qta, 5); assert.equal(p.punti, 10000);
+  assert.ok(!Object.keys(p).some((k) => /euro|costo|prezzo|cost/i.test(k)));
+  assert.equal(g.data.movements.length, 1); assert.equal(g.data.movements[0].tipo, "carico");
+  await rejects(g.addPrize({ nome: "peluche DELFINO", punti: 5 }), /già un premio/);
+  await rejects(g.addPrize({ nome: "", punti: 5 }), /nome/); await rejects(g.addPrize({ nome: "X", punti: 0 }), /punti/);
+  await g.editPrize(id, { punti: 12000 }); assert.equal(g.data.prizes[0].punti, 12000);
+  assert.match(g.history()[0].note, /punti 10000→12000/);
+  g.logout(); await g.login(opId, "5678");
+  await rejects(g.addPrize({ nome: "Y", punti: 5 }), /permesso/); await rejects(g.editPrize(id, { punti: 1 }), /permesso/);
+  await rejects(g.setPrizeArchived(id, true), /permesso/); await rejects(g.stockIn(id, 1), /permesso/);
+});
+
+test("inventario: carico, scarico, reso, correzione tracciati con saldo e motivo; mai sotto zero", async () => {
+  const { g } = await setup();
+  const id = await g.addPrize({ nome: "Cuffie", punti: 20000, qta: 2 });
+  await g.stockIn(id, 10, "arrivo ordine"); await g.stockOut(id, 1, "rotto"); await g.stockReturn(id, 1, "cliente"); await g.stockCorrect(id, 9, "conta serale");
+  assert.equal(g.data.prizes[0].qta, 9);
+  assert.deepEqual(g.movementsHistory({ prizeId: id }).map((m) => [m.tipo, m.delta, m.saldo]).reverse(), [["carico", 2, 2], ["carico", 10, 12], ["scarico", -1, 11], ["reso", 1, 12], ["correzione", -3, 9]]);
+  await rejects(g.stockOut(id, 1, ""), /motivo/); await rejects(g.stockOut(id, 99, "x"), /insufficienti/);
+  await rejects(g.stockCorrect(id, 9, "x"), /già questa/); await rejects(g.stockCorrect(id, 5, ""), /motivo/);
+  assert.equal(g.data.prizes[0].qta, 9);
+});
+
+test("consegna: scala da sola, ESAURITO bloccato, legata al buono, ultimo pezzo atomico", async () => {
+  const { g, opId } = await setup();
+  const r = await g.addRiquadro({ punti: 30000 }); const vid = await g.issueVoucher(r);
+  const id = await g.addPrize({ nome: "Smartwatch", punti: 25000, qta: 3 });
+  g.logout(); await g.login(opId, "5678"); // anche un operatore
+  assert.equal(await g.deliverPrize(id, { voucherId: vid }), 2);
+  const m = g.movementsHistory({ tipo: "consegna" })[0]; assert.equal(m.voucherId, vid); assert.equal(m.punti, 25000); assert.equal(m.userName, "Mamma");
+  const res = await Promise.allSettled(Array.from({ length: 10 }, () => g.deliverPrize(id)));
+  assert.equal(res.filter((x) => x.status === "fulfilled").length, 2); assert.equal(g.data.prizes[0].qta, 0);
+  await rejects(g.deliverPrize(id), /ESAURITO/);
+  await rejects(g.deliverPrize("nope"), /non trovato/);
+});
+
+test("catalogo: ricerca, fasce di punti, esauriti, scorta bassa, archiviati", async () => {
+  const { g } = await setup();
+  const a = await g.addPrize({ nome: "Borraccia fantasia", punti: 3000, qta: 10, minimo: 3 });
+  const b = await g.addPrize({ nome: "Cuffie wired", descrizione: "con filo", punti: 15000, qta: 2, minimo: 3 });
+  const c = await g.addPrize({ nome: "Macchina per gelato", punti: 60000, qta: 0 });
+  assert.deepEqual(g.listPrizes().map((p) => p.nome), ["Borraccia fantasia", "Cuffie wired", "Macchina per gelato"]); // per punti
+  assert.deepEqual(g.listPrizes({ q: "CON FILO" }).map((p) => p.nome), ["Cuffie wired"]);
+  assert.deepEqual(g.listPrizes({ band: "b3" }).map((p) => p.nome), ["Cuffie wired"]);
+  assert.deepEqual(g.listPrizes({ band: "b5" }).map((p) => p.nome), ["Macchina per gelato"]);
+  assert.deepEqual(g.listPrizes({ stato: "esauriti" }).map((p) => p.nome), ["Macchina per gelato"]);
+  assert.deepEqual(g.listPrizes({ stato: "bassa" }).map((p) => p.nome), ["Cuffie wired"]);
+  assert.deepEqual(g.lowStock().map((p) => p.nome), ["Macchina per gelato", "Cuffie wired"]);
+  await g.setPrizeArchived(a, true);
+  assert.equal(g.listPrizes().length, 2); assert.deepEqual(g.listPrizes({ archived: true }).map((p) => p.nome), ["Borraccia fantasia"]);
+  await rejects(g.deliverPrize(a), /archiviato/);
+  await g.setPrizeArchived(a, false); assert.equal(g.listPrizes().length, 3); void b; void c;
+});
+
+test("foto: solo immagini valide; backup e ripristino conservano catalogo e movimenti; vecchi backup senza catalogo si leggono", async () => {
+  const { g } = await setup();
+  await rejects(g.addPrize({ nome: "A", punti: 1, foto: "http://evil/x.png" }), /foto/);
+  const foto = "data:image/jpeg;base64," + "A".repeat(100);
+  const id = await g.addPrize({ nome: "A", punti: 1, qta: 4, foto });
+  const bk = g.exportBackup(); await g.deliverPrize(id);
+  await g.importBackup(bk); assert.equal(g.data.prizes[0].qta, 4); assert.equal(g.data.prizes[0].foto, foto); assert.equal(g.data.movements.length, 1);
+  await g.login(g.data.users[0].id, "1234"); // dopo un ripristino si rientra con il PIN
+  const old = JSON.parse(bk); delete old.dati.prizes; delete old.dati.movements;
+  await g.importBackup(JSON.stringify(old)); assert.deepEqual(g.data.prizes, []);
+});

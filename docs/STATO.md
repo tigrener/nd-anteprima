@@ -8,11 +8,16 @@ Ultimo aggiornamento: 20/12/2026
 - Nessun valore in euro mostrato in nessuna schermata. Il catalogo avrà solo punti.
 - Librerie (copiate nel progetto, funzionano offline): jsQR (Apache-2.0), qrcode-generator (MIT).
 
+- Catalogo premi (SOLO punti, nessun euro): foto dall'iPad (ridotte a 900 px), ricerca immediata, fasce di punti, filtri disponibili/ultimi pezzi/esauriti/archiviati, scheda premio. Parte VUOTO: i premi veri vanno inseriti (o caricati dal video della giostra).
+- Inventario collegato: carico, scarico, reso, correzione (motivo obbligatorio), consegna che scala da sola (atomica, mai sotto zero), scorte basse, storico movimenti. Dopo la convalida di un buono: "Consegna premi" con totale punti consegnati contro il valore del buono (avviso se lo supera, non blocca).
+- Solo l'amministratore crea/modifica premi e movimenti di magazzino; gli operatori consegnano.
+- Velocità provata: 150 premi con foto, ricerca in ~30 ms, apertura catalogo ~110 ms, anche senza internet.
+
 ## Test
-- `node --test tests/core.test.mjs` (19 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs`.
+- `node --test tests/core.test.mjs` (25 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs`.
 
 ## Da fare
 - Provare su iPad vero (fotocamera, installazione sulla Home, stampa).
 - Grafica del buono stampato come quello giallo cartaceo (serve il file del logo) + stampante termica (da scegliere insieme).
-- Catalogo premi (solo punti, foto grandi, veloce) e inventario.
+- Caricare i premi veri (dal video della giostra) e i loro punti.
 - Pubblicazione (GitHub Pages, serve un nuovo repository; l'app deve stare su HTTPS per usare la fotocamera).

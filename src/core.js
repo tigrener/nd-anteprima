@@ -1,7 +1,8 @@
 // NIGHT AND DAY CLAUDI — gestionale: logica (punti, riquadri, buoni, utenti, backup)
 // Nessuna grafica qui dentro: così si può testare. I dati stanno in un "archivio" (db.js).
 
-export const STORES = ["users", "customers", "riquadri", "vouchers", "ledger", "settings"];
+export const STORES = ["users", "customers", "riquadri", "vouchers", "ledger", "settings", "prizes", "movements"];
+export const BANDS = [["tutti", "Tutti", 0, Infinity], ["b1", "Fino a 5.000", 0, 5000], ["b2", "5.000 – 10.000", 5001, 10000], ["b3", "10.000 – 25.000", 10001, 25000], ["b4", "25.000 – 50.000", 25001, 50000], ["b5", "Oltre 50.000", 50001, Infinity]];
 export const DEFAULT_SETTINGS = {
   id: "main",
   nomeAttivita: "Night and Day Claudi",
@@ -42,7 +43,7 @@ export class Gestionale {
   async init() {
     this.data = await this.db.load();
     for (const s of STORES) this.data[s] ||= [];
-    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0));
+    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0), ...this.data.movements.map((e) => e.seq || 0));
     if (!this.data.settings.length) await this.#tx((t) => t.put("settings", { ...DEFAULT_SETTINGS }));
   }
   get settings() { return { ...DEFAULT_SETTINGS, ...(this.data.settings.find((s) => s.id === "main") || {}) }; }
@@ -280,6 +281,89 @@ export class Gestionale {
     return this.data.vouchers.filter((v) => v.kind === "premio" && v.customerId === customerId);
   }
 
+  // ---- catalogo premi (SOLO punti, nessun prezzo in euro) e inventario ----
+  #prizeFields(d, partial = false) {
+    const out = {};
+    if (!partial || "nome" in d) { out.nome = String(d.nome || "").trim(); if (!out.nome) fail("Scrivi il nome del premio."); }
+    if (!partial || "punti" in d) { const n = Number(d.punti); if (!Number.isInteger(n) || n <= 0) fail("I punti del premio devono essere un numero intero maggiore di zero."); out.punti = n; }
+    if (!partial || "minimo" in d) { const n = Number(d.minimo ?? 2); if (!Number.isInteger(n) || n < 0) fail("La scorta minima deve essere un numero intero (0 o più)."); out.minimo = n; }
+    if ("descrizione" in d) out.descrizione = String(d.descrizione || "").trim();
+    if ("categoria" in d) out.categoria = String(d.categoria || "").trim();
+    if ("foto" in d && d.foto) { if (!/^data:image\/(jpeg|png|webp);base64,/.test(d.foto) || d.foto.length > 900000) fail("La foto non è valida o è troppo grande."); out.foto = d.foto; }
+    return out;
+  }
+  #move(t, prize, tipo, delta, motivo, extra = {}) {
+    const saldo = prize.qta + delta;
+    if (saldo < 0) fail(`Pezzi insufficienti: ne restano ${prize.qta}.`);
+    prize.qta = saldo; t.put("prizes", prize);
+    return t.put("movements", { id: uid("mv"), seq: ++this.seq, ts: this.now(), prizeId: prize.id, nome: prize.nome, tipo, delta, saldo, motivo: String(motivo || ""), userName: this.user?.nome ?? "sistema", ...extra });
+  }
+  async addPrize(d) {
+    this.#need("admin"); const f = this.#prizeFields(d); const qta = Number(d.qta ?? 0);
+    if (!Number.isInteger(qta) || qta < 0) fail("La quantità deve essere un numero intero (0 o più).");
+    return this.#tx((t) => {
+      if (t.all("prizes").some((p) => !p.archiviato && p.nome.toLowerCase() === f.nome.toLowerCase())) fail("Esiste già un premio con questo nome.");
+      const p = t.put("prizes", { id: uid("p"), descrizione: "", categoria: "", foto: null, ...f, qta: 0, archiviato: false, creato: this.now() });
+      if (qta > 0) this.#move(t, t.get("prizes", p.id), "carico", qta, "Quantità iniziale");
+      this.#log(t, { type: "premio_creato", delta: 0, note: `${f.nome} · ${f.punti} punti` });
+      return p.id;
+    });
+  }
+  async editPrize(id, d) {
+    this.#need("admin"); const f = this.#prizeFields(d, true);
+    await this.#tx((t) => {
+      const p = t.get("prizes", id); if (!p) fail("Premio non trovato.");
+      if (f.nome && t.all("prizes").some((x) => x.id !== id && !x.archiviato && x.nome.toLowerCase() === f.nome.toLowerCase())) fail("Esiste già un premio con questo nome.");
+      const note = []; if (f.punti !== undefined && f.punti !== p.punti) note.push(`punti ${p.punti}→${f.punti}`); if (f.nome && f.nome !== p.nome) note.push(`nome ${p.nome}→${f.nome}`);
+      Object.assign(p, f); t.put("prizes", p);
+      this.#log(t, { type: "premio_modificato", delta: 0, note: `${p.nome}${note.length ? " · " + note.join(", ") : ""}` });
+    });
+  }
+  async setPrizeArchived(id, archiviato) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const p = t.get("prizes", id); if (!p) fail("Premio non trovato.");
+      p.archiviato = !!archiviato; t.put("prizes", p); this.#log(t, { type: archiviato ? "premio_archiviato" : "premio_ripristinato", delta: 0, note: p.nome });
+    });
+  }
+  #qty(q) { q = Number(q); if (!Number.isInteger(q) || q <= 0) fail("Scrivi un numero di pezzi intero maggiore di zero."); return q; }
+  async stockIn(id, qty, motivo = "Carico merce") { this.#need("admin"); qty = this.#qty(qty); return this.#tx((t) => { const p = t.get("prizes", id); if (!p) fail("Premio non trovato."); return this.#move(t, p, "carico", qty, motivo || "Carico merce").saldo; }); }
+  async stockOut(id, qty, motivo) { this.#need("admin"); qty = this.#qty(qty); if (!String(motivo || "").trim()) fail("Scrivi il motivo dello scarico (es. rotto, regalato)."); return this.#tx((t) => { const p = t.get("prizes", id); if (!p) fail("Premio non trovato."); return this.#move(t, p, "scarico", -qty, motivo).saldo; }); }
+  async stockReturn(id, qty, motivo = "Reso") { this.#need("admin"); qty = this.#qty(qty); return this.#tx((t) => { const p = t.get("prizes", id); if (!p) fail("Premio non trovato."); return this.#move(t, p, "reso", qty, motivo || "Reso").saldo; }); }
+  /** correzione inventariale: scrivi quanti pezzi ci sono davvero; la differenza resta tracciata */
+  async stockCorrect(id, nuovaQta, motivo) {
+    this.#need("admin"); nuovaQta = Number(nuovaQta); if (!Number.isInteger(nuovaQta) || nuovaQta < 0) fail("Scrivi quanti pezzi ci sono davvero (0 o più).");
+    if (!String(motivo || "").trim()) fail("Scrivi il motivo della correzione.");
+    return this.#tx((t) => { const p = t.get("prizes", id); if (!p) fail("Premio non trovato."); if (nuovaQta === p.qta) fail("La quantità è già questa."); return this.#move(t, p, "correzione", nuovaQta - p.qta, motivo).saldo; });
+  }
+  /** consegna di un premio: toglie i pezzi da sola. Una consegna alla volta, mai sotto zero. */
+  async deliverPrize(id, { qty = 1, voucherId = null, nota = "" } = {}) {
+    this.#need("base"); qty = this.#qty(qty);
+    return this.#tx((t) => {
+      const p = t.get("prizes", id); if (!p) fail("Premio non trovato.");
+      if (p.archiviato) fail("Questo premio è archiviato.");
+      if (p.qta <= 0) fail("Premio ESAURITO.");
+      let v = null; if (voucherId) { v = t.get("vouchers", voucherId); if (!v) fail("Buono non trovato."); }
+      const m = this.#move(t, p, "consegna", -qty, nota || (v ? `Buono ${v.codice}` : "Consegna"), { voucherId, punti: p.punti * qty });
+      this.#log(t, { type: "premio_consegnato", voucherId, customerId: v?.customerId ?? null, delta: 0, note: `${qty} × ${p.nome} · ${p.punti * qty} punti` });
+      return m.saldo;
+    });
+  }
+  stockState(p) { return p.qta <= 0 ? "esaurito" : p.qta <= p.minimo ? "bassa" : "ok"; }
+  /** elenco per il catalogo: ricerca, fascia di punti, stato, archiviati */
+  listPrizes({ q = "", band = "tutti", stato = "tutti", archived = false } = {}) {
+    const b = BANDS.find((x) => x[0] === band) || BANDS[0]; q = String(q).toLowerCase().trim();
+    return this.data.prizes.filter((p) => !!p.archiviato === !!archived
+      && (!q || (p.nome + " " + p.descrizione + " " + p.categoria).toLowerCase().includes(q))
+      && p.punti >= b[2] && p.punti <= b[3]
+      && (stato === "tutti" || (stato === "disponibili" && p.qta > 0) || (stato === "esauriti" && p.qta <= 0) || (stato === "bassa" && this.stockState(p) === "bassa")))
+      .sort((a, b2) => a.punti - b2.punti || a.nome.localeCompare(b2.nome));
+  }
+  lowStock() { return this.data.prizes.filter((p) => !p.archiviato && this.stockState(p) !== "ok").sort((a, b) => a.qta - b.qta); }
+  movementsHistory({ prizeId, tipo, limit = 300 } = {}) {
+    return this.data.movements.filter((m) => (!prizeId || m.prizeId === prizeId) && (!tipo || m.tipo === tipo)).sort((a, b) => b.ts - a.ts || b.seq - a.seq).slice(0, limit);
+  }
+
   // ---- storico ----
   history({ riquadroId, customerId, limit = 500 } = {}) {
     return this.data.ledger.filter((e) => (!riquadroId || e.riquadroId === riquadroId) && (!customerId || e.customerId === customerId))
@@ -296,12 +380,12 @@ export class Gestionale {
     this.#need("admin");
     let b; try { b = JSON.parse(json); } catch { fail("Il file di backup non è valido."); }
     if (b?.app !== "nd-gestionale" || !b.dati) fail("Questo non è un backup di Night and Day Claudi.");
-    for (const s of STORES) if (!Array.isArray(b.dati[s])) fail(`Backup incompleto (manca ${s}).`);
+    for (const s of STORES) if (!Array.isArray(b.dati[s])) { if (["prizes", "movements"].includes(s)) b.dati[s] = []; else fail(`Backup incompleto (manca ${s}).`); } // i backup vecchi non hanno il catalogo
     if (!b.dati.users.some((u) => u.ruolo === "admin" && u.attivo)) fail("Backup senza amministratore attivo.");
     const sicurezza = this.exportBackup();
     await this.db.replaceAll(b.dati);
     this.data = structuredClone(b.dati); this.user = null;
-    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0));
+    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0), ...this.data.movements.map((e) => e.seq || 0));
     return sicurezza;
   }
 }

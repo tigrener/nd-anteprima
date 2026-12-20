@@ -1,11 +1,11 @@
-import { Gestionale, AppError } from "./core.js";
+import { Gestionale, AppError, BANDS } from "./core.js";
 import { IdbDb } from "./db.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { inLettere } from "./lettere.js";
 
 const g = new Gestionale(new IdbDb());
 const $app = document.getElementById("app");
-const S = { view: "home", p: {}, pin: "", loginUser: null, err: "", q: "" };
+const S = { view: "home", p: {}, pin: "", loginUser: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" } };
 window.__g = g; // per i test automatici
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,23 +14,39 @@ const dt = (ts) => new Date(ts).toLocaleString("it-IT", { dateStyle: "short", ti
 const qrSvg = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 3},${r + 3}h1v1h-1z`;
   return `<svg class="qr" viewBox="0 0 ${n + 6} ${n + 6}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
-const go = (view, p = {}) => { stopScan(); S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
+const go = (view, p = {}) => { stopScan(); S.sheet = null; if (view !== "catalogo") { S.deliver = null; S.dlist = []; } S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
 function toast(msg, bad) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2600); }
 async function run(fn) { try { const r = await fn(); return r; } catch (e) { if (e instanceof AppError) toast(e.message, true); else { console.error(e); toast("Errore: " + e.message, true); } return undefined; } }
 
 /** finestra con campi; ritorna i valori oppure null se annullata */
+async function readPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Non riesco a leggere questa foto")); i.src = url; });
+    const sc = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.8);
+  } finally { URL.revokeObjectURL(url); }
+}
+/** finestra con campi (testo, numero, menu, testo lungo, foto); ritorna i valori oppure null se annullata */
 function ask(title, fields, ok = "Conferma", note = "") {
   return new Promise((res) => {
+    let foto = "";
     const m = document.createElement("div"); m.className = "modal";
-    m.innerHTML = `<div><h2>${esc(title)}</h2>${note ? `<p class="mut">${esc(note)}</p>` : ""}${fields.map((f) => `<label>${esc(f.label)}</label>${f.type === "select"
-      ? `<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`
-      : `<input name="${f.name}" type="${f.type || "text"}" ${f.mode ? `inputmode="${f.mode}"` : ""} value="${esc(f.value ?? "")}" autocomplete="off">`}`).join("")}
+    const fld = (f) => f.type === "select" ? `<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`
+      : f.type === "textarea" ? `<textarea name="${f.name}" rows="3">${esc(f.value ?? "")}</textarea>`
+      : f.type === "photo" ? `<input type="file" accept="image/*" data-photo>${f.value ? `<img class="ph" src="${f.value}" alt="">` : `<img class="ph" hidden alt="">`}`
+      : `<input name="${f.name}" type="${f.type || "text"}" ${f.mode ? `inputmode="${f.mode}"` : ""} value="${esc(f.value ?? "")}" autocomplete="off">`;
+    m.innerHTML = `<div><h2>${esc(title)}</h2>${note ? `<p class="mut">${esc(note)}</p>` : ""}${fields.map((f) => `<label>${esc(f.label)}</label>${fld(f)}`).join("")}
       <div class="row" style="margin-top:18px"><button class="btn ghost" data-x="0">Annulla</button><span class="sp"></span><button class="btn pri" data-x="1">${esc(ok)}</button></div></div>`;
     document.body.appendChild(m);
-    m.querySelector("input,select")?.focus();
+    m.querySelector("input:not([type=file]),select,textarea")?.focus();
+    const pf = m.querySelector("[data-photo]");
+    if (pf) pf.onchange = async () => { try { foto = await readPhoto(pf.files[0]); const im = m.querySelector(".ph"); im.src = foto; im.hidden = false; } catch (e) { toast(e.message, true); } };
     m.onclick = (e) => {
       const x = e.target.dataset?.x; if (x === undefined && e.target !== m) return;
-      const out = x === "1" ? Object.fromEntries([...m.querySelectorAll("input,select")].map((i) => [i.name, i.value])) : null;
+      const out = x === "1" ? { ...Object.fromEntries([...m.querySelectorAll("input:not([type=file]),select,textarea")].map((i) => [i.name, i.value])), foto } : null;
       m.remove(); res(out);
     };
   });
@@ -64,8 +80,8 @@ function vHome() {
   ${B("convalida", "⌨️ Scrivi il codice", "Se il QR non si legge")}
   ${B("clienti", "👥 Punti e buoni", `${aperti} riquadri aperti · ${disp} buoni disponibili`)}
   ${B("storico", "🕘 Storico operazioni", "Tutto quello che è stato fatto")}
-  ${B("x", "🎁 Catalogo premi", "Arriva nella Fase 4", "", true)}
-  ${B("x", "📦 Inventario", "Arriva nella Fase 4", "", true)}
+  ${B("catalogo", "🎁 Catalogo premi", `${g.listPrizes().length} premi`)}
+  ${B("inventario", "📦 Inventario", g.lowStock().length ? `⚠️ ${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
   ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>`;
 }
 function riqCard(r, canAdmin) {
@@ -131,7 +147,7 @@ const lastBackupText = () => { const t = localStorage.getItem("nd_last_backup");
 function vScan() {
   const r = S.p.res;
   if (!r) return `${top("Scansiona il QR")}<div class="card"><div class="camwrap"><video id="cam" playsinline muted></video><div class="frame"></div></div><p id="camMsg" class="mut" style="text-align:center">Inquadra il QR Code del buono del cliente…</p><p style="text-align:center"><button class="btn" data-go="convalida">⌨️ Scrivo il codice a mano</button></p></div>`;
-  if (r.kind === "done") return `${top("Scansiona il QR")}<div class="card sub" style="text-align:center"><div class="pts">✅ CONVALIDATO</div><p>${r.html}</p><button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></div>`;
+  if (r.kind === "done") return `${top("Scansiona il QR")}<div class="card sub" style="text-align:center"><div class="pts">✅ CONVALIDATO</div><p>${r.html}</p><div class="row" style="justify-content:center">${r.vid ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="startdeliver" data-vid="${r.vid}">🎁 Consegna premi</button>` : ""}<button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></div></div>`;
   if (r.kind === "unknown") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ Buono non riconosciuto<br><small>Potrebbe essere falso. Codice letto: ${esc(r.code)}</small></div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Riprova</button></p>`;
   if (r.kind === "error") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ ${esc(r.msg)}</div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Scansiona di nuovo</button></p>`;
   const x = r.look, ok = x.stato === "disponibile";
@@ -165,7 +181,44 @@ function onScan(code) {
   navigator.vibrate?.(60);
   go("scan", { res });
 }
-const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, storico: vStorico, impostazioni: vImpostazioni };
+
+const CHIP = (on, act, attrs, label) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" ${attrs}>${label}</button>`;
+const stockTxt = (p) => (g.stockState(p) === "esaurito" ? "Esaurito" : g.stockState(p) === "bassa" ? `Ultimi ${p.qta}` : `${p.qta} disponibili`);
+function vCatalogo() {
+  const c = S.cat, isA = g.user.ruolo === "admin", list = g.listPrizes(c), dv = S.deliver ? g.data.vouchers.find((v) => v.id === S.deliver) : null;
+  const tot = S.dlist.reduce((n, x) => n + x.punti, 0);
+  return `${top(dv ? "Scegli i premi" : "Catalogo premi", dv ? "scan" : "home")}
+  ${dv ? `<div class="card sub"><div class="row"><div>Buono <b>${esc(dv.codice)}</b> · <b class="gold">${fmt(dv.punti)} punti</b></div><span class="sp"></span><div class="${tot > dv.punti ? "bad" : ""}">Consegnati: <b>${fmt(tot)}</b> punti${tot > dv.punti ? " ⚠️ oltre il valore del buono" : ""}</div></div>${S.dlist.length ? `<div class="mut">${S.dlist.map((x) => esc(x.nome)).join(" · ")}</div>` : ""}</div>` : ""}
+  <div class="row"><input id="cq" placeholder="🔍 Cerca un premio…" value="${esc(c.q)}" style="flex:1" autocomplete="off">${isA ? `<button class="btn pri" data-act="newprize">➕ Nuovo premio</button>` : ""}</div>
+  <div class="chips">${BANDS.map((b) => CHIP(c.band === b[0], "catfilter", `data-k="band" data-v="${b[0]}"`, b[1])).join("")}</div>
+  <div class="chips">${CHIP(c.stato === "tutti", "catfilter", 'data-k="stato" data-v="tutti"', "Tutti")}${CHIP(c.stato === "disponibili", "catfilter", 'data-k="stato" data-v="disponibili"', "✅ Disponibili")}${CHIP(c.stato === "bassa", "catfilter", 'data-k="stato" data-v="bassa"', "⚠️ Ultimi pezzi")}${CHIP(c.stato === "esauriti", "catfilter", 'data-k="stato" data-v="esauriti"', "⛔ Esauriti")}${isA ? CHIP(c.archived, "catarch", "", "🗄️ Archiviati") : ""}</div>
+  <div class="pgrid">${list.map((p) => `<button class="pz ${g.stockState(p)}" data-act="openprize" data-id="${p.id}"><div class="pimg">${p.foto ? `<img src="${p.foto}" alt="" loading="lazy">` : `<div class="noimg">🎁</div>`}${g.stockState(p) === "esaurito" ? `<div class="sold">ESAURITO</div>` : ""}</div><div class="pn">${esc(p.nome)}</div><div class="pp">${fmt(p.punti)} <small>punti</small></div><div class="ps">${stockTxt(p)}</div></button>`).join("")}</div>
+  ${list.length ? "" : `<p class="mut" style="text-align:center;margin-top:30px">${g.data.prizes.length ? "Nessun premio con questi filtri." : "Il catalogo è vuoto." + (isA ? " Premi “➕ Nuovo premio” per aggiungere il primo." : "")}</p>`}`;
+}
+function sheetHtml() {
+  const p = g.data.prizes.find((x) => x.id === S.sheet); if (!p) return "";
+  const isA = g.user.ruolo === "admin", st = g.stockState(p), mv = g.movementsHistory({ prizeId: p.id, limit: 8 });
+  return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet">✕</button>
+   <div class="shimg">${p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">🎁</div>`}</div>
+   <h2 style="margin:8px 0 0">${esc(p.nome)}</h2><div class="pts">${fmt(p.punti)} punti</div>
+   <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" ? "y" : "ok"}" style="font-size:18px">${st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
+   ${p.descrizione ? `<p>${esc(p.descrizione)}</p>` : ""}
+   <div class="row">${!p.archiviato && p.qta > 0 ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="deliver" data-id="${p.id}">🎁 Consegna 1</button>` : ""}</div>
+   ${isA ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="editprize" data-id="${p.id}">✏️ Modifica</button><button class="btn" data-act="stockin" data-id="${p.id}">➕ Carico</button><button class="btn" data-act="stockout" data-id="${p.id}">➖ Scarico</button><button class="btn" data-act="stockret" data-id="${p.id}">↩️ Reso</button><button class="btn" data-act="stockfix" data-id="${p.id}">🔧 Correggi quantità</button><button class="btn ghost" data-act="archprize" data-id="${p.id}">${p.archiviato ? "♻️ Ripristina" : "🗄️ Archivia"}</button></div>` : ""}
+   <h3 style="margin-top:16px">Ultimi movimenti</h3><table>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>→ ${m.saldo}</td><td>${esc(m.userName)}</td></tr>`).join("") || `<tr><td class="mut">Nessun movimento</td></tr>`}</table></div></div>`;
+}
+const MOV = { carico: "Carico", scarico: "Scarico", reso: "Reso", correzione: "Correzione", consegna: "Consegna" };
+function vInventario() {
+  const isA = g.user.ruolo === "admin", all = g.data.prizes.filter((p) => !p.archiviato).sort((a, b) => a.nome.localeCompare(b.nome)), low = g.lowStock();
+  const list = S.inv.f === "bassa" ? low : all, mv = g.movementsHistory({ tipo: S.inv.tipo || undefined, limit: 150 });
+  return `${top("Inventario")}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="card"><div class="pts">${fmt(all.reduce((n, p) => n + p.qta, 0))}</div><div class="mut">pezzi in magazzino</div></div>
+   <div class="card"><div class="pts" style="color:${low.length ? "#ffb347" : "var(--ok)"}">${low.length}</div><div class="mut">da riordinare (scarsi o esauriti)</div></div><div class="card"><div class="pts">${all.length}</div><div class="mut">premi in catalogo</div></div></div>
+   <div class="chips">${CHIP(S.inv.f === "tutti", "invfilter", 'data-k="f" data-v="tutti"', "Tutti")}${CHIP(S.inv.f === "bassa", "invfilter", 'data-k="f" data-v="bassa"', "⚠️ Da riordinare")}</div>
+   ${list.map((p) => `<div class="card"><div class="row"><div class="thumb">${p.foto ? `<img src="${p.foto}" alt="">` : "🎁"}</div><div><b>${esc(p.nome)}</b><div class="mut">${fmt(p.punti)} punti · scorta minima ${p.minimo}</div></div><span class="sp"></span><span class="tag ${g.stockState(p) === "esaurito" ? "bad" : g.stockState(p) === "bassa" ? "y" : "ok"}" style="font-size:20px">${p.qta}</span><button class="btn sm" data-act="openprize" data-id="${p.id}">Apri</button></div></div>`).join("") || `<p class="mut">Nessun premio.</p>`}
+   <h2>Storico movimenti</h2><div class="chips">${CHIP(!S.inv.tipo, "invfilter", 'data-k="tipo" data-v=""', "Tutti")}${Object.entries(MOV).map(([k, v]) => CHIP(S.inv.tipo === k, "invfilter", `data-k="tipo" data-v="${k}"`, v)).join("")}</div>
+   <div class="card"><table><tr><th>Quando</th><th>Premio</th><th>Tipo</th><th>Pezzi</th><th>Resta</th><th>Chi</th><th>Motivo</th></tr>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(m.nome)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>${m.saldo}</td><td>${esc(m.userName)}</td><td>${esc(m.motivo)}</td></tr>`).join("") || `<tr><td colspan=7 class="mut">Ancora nessun movimento.</td></tr>`}</table></div>`;
+}
+const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni };
 function render() {
   let html;
   if (g.needsSetup) html = vSetup();
@@ -177,6 +230,9 @@ function render() {
   }
   $app.innerHTML = html;
   if (!g.needsSetup && g.user && S.view === "scan" && !S.p.res) setTimeout(startScan, 0);
+  if (S.sheet && g.user && !g.needsSetup) $app.insertAdjacentHTML("beforeend", sheetHtml());
+  const cq = document.getElementById("cq");
+  if (cq) cq.oninput = () => { S.cat.q = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("cq"); n.focus(); n.setSelectionRange(pos, pos); };
   const q = document.getElementById("q");
   if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -186,6 +242,7 @@ async function download(name, text) {
   const blob = new Blob([text], { type: "application/json" }); const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+const PRIZE_FIELDS = (p) => [{ name: "nome", label: "Nome del premio", value: p?.nome }, { name: "punti", label: "Punti necessari", type: "number", mode: "numeric", value: p?.punti }, ...(p ? [] : [{ name: "qta", label: "Quanti pezzi hai adesso", type: "number", mode: "numeric", value: "0" }]), { name: "minimo", label: "Avvisami quando ne restano (o meno)", type: "number", mode: "numeric", value: p?.minimo ?? 2 }, { name: "categoria", label: "Categoria (facoltativa)", value: p?.categoria }, { name: "descrizione", label: "Descrizione (facoltativa)", type: "textarea", value: p?.descrizione }, { name: "foto", label: p?.foto ? "Foto (scegline un'altra per cambiarla)" : "Foto (scatta o scegli)", type: "photo", value: p?.foto }];
 const ACT = {
   logout: () => { g.logout(); S.pin = ""; S.loginUser = null; go("home"); },
   pickuser: (d) => { S.loginUser = d.id || null; S.pin = ""; S.err = ""; render(); },
@@ -202,6 +259,20 @@ const ACT = {
   sottrai: async (d) => { const v = await ask("Sottrai punti", [{ name: "punti", label: "Quanti punti togliere", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo (es. peluche)" }], "Sottrai"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, -Math.abs(Number(v.punti)), v.motivo)) !== undefined) { toast("Punti sottratti"); render(); } },
   correggi: async (d) => { const v = await ask("Correzione manuale", [{ name: "punti", label: "Punti da aggiungere (+) o togliere (−)", type: "number" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, Number(v.punti), v.motivo, "correzione")) !== undefined) { toast("Correzione registrata"); render(); } },
   setfish: async (d) => { const v = await ask("Correggi buoni omaggio", [{ name: "fish", label: "Numero giusto di buoni omaggio", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if ((await run(() => g.setFish(d.id, v.fish, v.motivo))) !== undefined) { toast("Buoni omaggio corretti"); render(); } },
+  openprize: (d) => { S.sheet = d.id; render(); },
+  closesheet: () => { S.sheet = null; render(); },
+  catfilter: (d) => { S.cat[d.k] = d.v; render(); },
+  catarch: () => { S.cat.archived = !S.cat.archived; render(); },
+  invfilter: (d) => { S.inv[d.k] = d.v; render(); },
+  newprize: async () => { const v = await ask("Nuovo premio", PRIZE_FIELDS(null), "Aggiungi premio", "Solo punti: il prezzo d'acquisto non va scritto da nessuna parte."); if (!v) return; const id = await run(() => g.addPrize(v)); if (id) { toast("Premio aggiunto 🎁"); render(); } },
+  editprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Modifica premio", PRIZE_FIELDS(p), "Salva"); if (!v) return; const patch = { nome: v.nome, descrizione: v.descrizione, categoria: v.categoria, punti: v.punti, minimo: v.minimo }; if (v.foto) patch.foto = v.foto; if ((await run(() => g.editPrize(d.id, patch))) !== undefined) { toast("Premio salvato"); render(); } },
+  archprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox(p.archiviato ? "Ripristinare il premio?" : "Archiviare il premio?", p.archiviato ? "Tornerà nel catalogo." : "Sparisce dal catalogo ma storico e pezzi restano salvati.", "Sì"))) return; if ((await run(() => g.setPrizeArchived(d.id, !p.archiviato))) !== undefined) { S.sheet = null; render(); } },
+  stockin: async (d) => { const v = await ask("Carico merce", [{ name: "q", label: "Quanti pezzi sono arrivati", type: "number", mode: "numeric" }, { name: "m", label: "Nota (facoltativa)" }], "Carica"); if (v && (await run(() => g.stockIn(d.id, v.q, v.m))) !== undefined) { toast("Carico registrato"); render(); } },
+  stockout: async (d) => { const v = await ask("Scarico merce", [{ name: "q", label: "Quanti pezzi togliere", type: "number", mode: "numeric" }, { name: "m", label: "Motivo (es. rotto, regalato)" }], "Scarica"); if (v && (await run(() => g.stockOut(d.id, v.q, v.m))) !== undefined) { toast("Scarico registrato"); render(); } },
+  stockret: async (d) => { const v = await ask("Reso", [{ name: "q", label: "Quanti pezzi tornano", type: "number", mode: "numeric" }, { name: "m", label: "Nota (facoltativa)" }], "Registra reso"); if (v && (await run(() => g.stockReturn(d.id, v.q, v.m))) !== undefined) { toast("Reso registrato"); render(); } },
+  stockfix: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Correggi quantità", [{ name: "q", label: `Quanti pezzi ci sono davvero? (ora: ${p.qta})`, type: "number", mode: "numeric" }, { name: "m", label: "Motivo obbligatorio" }], "Correggi"); if (v && (await run(() => g.stockCorrect(d.id, v.q, v.m))) !== undefined) { toast("Quantità corretta"); render(); } },
+  deliver: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox("Consegnare il premio?", `1 × ${p.nome} (${fmt(p.punti)} punti). Il pezzo viene tolto dal magazzino.`, "Sì, consegna"))) return; if ((await run(() => g.deliverPrize(d.id, { voucherId: S.deliver }))) !== undefined) { if (S.deliver) S.dlist.push({ nome: p.nome, punti: p.punti }); toast("Consegnato 🎁"); render(); } },
+  startdeliver: (d) => { S.deliver = d.vid; S.dlist = []; go("catalogo"); S.deliver = d.vid; render(); },
   emetti: async (d) => { const r = g.data.riquadri.find((x) => x.id === d.id); if (!(await confirmBox("Emettere il buono?", `Il buono avrà tutti i ${fmt(r.residuo)} punti di questo riquadro.`, "Emetti buono"))) return; const id = await run(() => g.issueVoucher(d.id)); if (id) { toast("Buono emesso 🎟️"); go("buono", { id }); } },
   print: () => window.print(),
   cancelv: async (d) => { const v = await ask("Annulla buono", [{ name: "motivo", label: "Motivo obbligatorio" }], "Annulla buono", "I punti tornano nel riquadro."); if (!v) return; if ((await run(() => g.cancelVoucher(d.id, v.motivo))) !== undefined) { toast("Buono annullato"); render(); } },
@@ -209,7 +280,7 @@ const ACT = {
     const code = d.code === "#" ? document.getElementById("code").value : d.code; if (!code.trim()) return toast("Scrivi il codice", true);
     const v0 = g.findVoucher(code);
     if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
-    try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go(d.from === "scan" ? "scan" : "convalida", { res: { kind: d.from === "scan" ? "done" : "x", ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
+    try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }
   },
   newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
@@ -219,6 +290,7 @@ const ACT = {
   restore: () => document.getElementById("rf").click(),
 };
 document.addEventListener("click", (e) => {
+  if (e.target.classList?.contains("sheetbg")) { S.sheet = null; render(); return; }
   const el = e.target.closest("[data-go],[data-act]"); if (!el) return;
   if (el.dataset.go) return go(el.dataset.go, { id: el.dataset.id || null, rid: el.dataset.rid });
   const f = ACT[el.dataset.act]; if (f) run(() => f(el.dataset));

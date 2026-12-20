@@ -42,7 +42,8 @@ assert.match(codice, /^ND-[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!/fish|omaggio|g
 // convalida: ok, poi secondo tentativo bloccato
 await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Scrivi il codice");
 await p.fill("#code", codice.toLowerCase()); await p.click("[data-act=redeem]"); await p.click('.modal [data-x="1"]');
-await p.waitForSelector("text=CONVALIDATO"); ok("buono convalidato");
+await p.waitForSelector("text=CONVALIDATO"); assert.ok(await p.locator("[data-act=startdeliver]").count()); ok("buono convalidato (con pulsante Consegna premi)");
+await p.click("text=‹ Indietro"); await p.click("text=Scrivi il codice");
 await p.fill("#code", codice); await p.click("[data-act=redeem]");
 await p.waitForSelector(".modal"); await p.click('.modal [data-x="1"]');
 await p.waitForSelector("text=GIÀ UTILIZZATO"); ok("secondo utilizzo rifiutato"); await shot("gia-usato");
