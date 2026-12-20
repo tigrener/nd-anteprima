@@ -9,12 +9,14 @@ export const DEFAULT_SETTINGS = {
   puntiPerEuro: 1000,
   scadenzaGiorni: 0, // 0 = i buoni non scadono
   euroPerFish: 5, // INTERNO: un buono omaggio = 5 euro spesi dal cliente
-  emailBuono: "rikiclaudi00@gmail.com",
+  emailBuono: "", // si scrive in Impostazioni (non va nel codice pubblico)
   testoBuono: "Richiedi i ticket per partecipare alle nostre lotterie gratuite del venerdì e sabato",
 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
 
 export class AppError extends Error {}
+/** un'altra finestra ha scritto dopo la mia lettura: bisogna rileggere e ricontrollare */
+export class StaleError extends Error {}
 /** legge un elenco scritto a mano: una riga per premio → "nome; punti; pezzi; categoria" (separatori ; oppure tab). Punti e pezzi facoltativi. */
 export function parsePrizeLines(text) {
   const num = (v) => { const t = String(v ?? "").replace(/[.\s]/g, "").replace(/pz|pezzi|punti/gi, ""); return t === "" ? null : Number(t); };
@@ -52,42 +54,58 @@ export const normCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/
 export class Gestionale {
   /** @param db archivio con load(), commit(changes) */
   constructor(db, now = () => Date.now()) {
-    this.db = db; this.now = now; this.data = null; this.queue = Promise.resolve();
+    this.db = db; this.now = now; this.data = null; this.queue = Promise.resolve(); this.rev = -1;
     this.user = null; this.fails = { n: 0, until: 0 }; this.seq = 0;
   }
   async init() {
-    this.data = await this.db.load();
-    for (const s of STORES) this.data[s] ||= [];
-    this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0), ...this.data.movements.map((e) => e.seq || 0));
+    await this.#sync();
     if (!this.data.settings.length) await this.#tx((t) => t.put("settings", { ...DEFAULT_SETTINGS }));
   }
   get settings() { return { ...DEFAULT_SETTINGS, ...(this.data.settings.find((s) => s.id === "main") || {}) }; }
   get needsSetup() { return !this.data.users.length; }
 
-  // ---- transazioni: una alla volta, scritte su disco PRIMA di cambiare la memoria ----
+  // ---- più finestre sullo stesso iPad: ogni scrittura controlla che nessun'altra finestra abbia cambiato i dati ----
+  /** rilegge dall'archivio se un'altra finestra ha scritto (la "revisione" è cambiata) */
+  async #sync() {
+    const rev = await this.db.getRev();
+    if (this.data && rev === this.rev) return false;
+    const data = await this.db.load(); for (const s of STORES) data[s] ||= [];
+    this.data = data; this.rev = rev;
+    this.seq = Math.max(this.seq, 0, ...data.ledger.map((e) => e.seq || 0), ...data.movements.map((e) => e.seq || 0));
+    if (this.user) this.user = data.users.find((x) => x.id === this.user.id && x.attivo) || null; // utente disattivato altrove → fuori
+    return true;
+  }
+  #serial(fn) { const p = this.queue.then(fn, fn); this.queue = p.catch(() => {}); return p; }
+  /** da chiamare quando arriva l'avviso "un'altra finestra ha cambiato i dati" (e prima di leggere un buono dalla fotocamera) */
+  refresh() { return this.#serial(() => this.#sync()); }
+
+  // ---- transazioni: una alla volta, scritte su disco PRIMA di cambiare la memoria, solo se i dati letti sono ancora quelli giusti ----
   #tx(fn) {
     const run = async () => {
-      const changes = []; const draft = new Map();
-      const find = (s, id) => draft.get(s + "|" + id) ?? this.data[s].find((r) => r.id === id);
-      const t = {
-        get: (s, id) => { const r = find(s, id); return r ? structuredClone(r) : null; },
-        all: (s) => this.data[s].map((r) => draft.get(s + "|" + r.id) ?? r),
-        put: (s, rec) => { rec = structuredClone(rec); draft.set(s + "|" + rec.id, rec); changes.push({ store: s, rec }); return rec; },
-      };
-      const out = await fn(t);
-      if (changes.length) {
-        await this.db.commit(changes);
+      for (let tentativo = 0; tentativo < 8; tentativo++) {
+        await this.#sync(); // dati freschi prima di decidere
+        if (this.sessionOpen && !this.user) { this.sessionOpen = false; fail("Sessione non più valida: rientra con il PIN."); }
+        const changes = []; const draft = new Map();
+        const find = (s, id) => draft.get(s + "|" + id) ?? this.data[s].find((r) => r.id === id);
+        const t = {
+          get: (s, id) => { const r = find(s, id); return r ? structuredClone(r) : null; },
+          all: (s) => this.data[s].map((r) => draft.get(s + "|" + r.id) ?? r),
+          put: (s, rec) => { rec = structuredClone(rec); draft.set(s + "|" + rec.id, rec); changes.push({ store: s, rec }); return rec; },
+        };
+        const out = await fn(t);
+        if (!changes.length) return out;
+        try { this.rev = await this.db.commit(changes, this.rev); }
+        catch (e) { if (e instanceof StaleError) { this.rev = -1; continue; } throw e; } // un'altra finestra ha scritto: rileggo e ricontrollo
         for (const { store, rec } of changes) {
           const i = this.data[store].findIndex((r) => r.id === rec.id);
           if (i >= 0) this.data[store][i] = rec; else this.data[store].push(rec);
         }
         try { this.onChange?.(); } catch { /* il backup automatico non deve mai bloccare un'operazione */ }
+        return out;
       }
-      return out;
+      fail("Troppe modifiche contemporanee da altre finestre: riprova.");
     };
-    const p = this.queue.then(run, run);
-    this.queue = p.catch(() => {});
-    return p;
+    return this.#serial(run);
   }
   #need(perm) {
     if (!this.user) fail("Devi prima entrare con il tuo PIN.");
@@ -174,6 +192,7 @@ export class Gestionale {
     });
   }
   async login(userId, pin) {
+    await this.refresh();
     if (this.now() < this.fails.until) fail(`Troppi tentativi. Riprova tra ${Math.ceil((this.fails.until - this.now()) / 1000)} secondi.`);
     const u = this.data.users.find((x) => x.id === userId && x.attivo);
     if (!u) fail("Utente non valido.");
@@ -182,9 +201,9 @@ export class Gestionale {
       if (++this.fails.n >= 5) { this.fails = { n: 0, until: this.now() + 30000 }; }
       fail("PIN sbagliato.");
     }
-    this.fails = { n: 0, until: 0 }; this.user = u; return u;
+    this.fails = { n: 0, until: 0 }; this.user = u; this.sessionOpen = true; return u;
   }
-  logout() { this.user = null; }
+  logout() { this.user = null; this.sessionOpen = false; }
 
   // ---- impostazioni ----
   async saveSettings(p) {
@@ -478,8 +497,8 @@ export class Gestionale {
     for (const s of STORES) if (!Array.isArray(b.dati[s])) { if (["prizes", "movements"].includes(s)) b.dati[s] = []; else fail(`Backup incompleto (manca ${s}).`); } // i backup vecchi non hanno il catalogo
     if (!b.dati.users.some((u) => u.ruolo === "admin" && u.attivo)) fail("Backup senza amministratore attivo.");
     const sicurezza = this.#dump();
-    await this.db.replaceAll(b.dati);
-    this.data = structuredClone(b.dati); this.user = null;
+    this.rev = await this.db.replaceAll(b.dati);
+    this.data = structuredClone(b.dati); this.user = null; this.sessionOpen = false;
     this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0), ...this.data.movements.map((e) => e.seq || 0));
     return sicurezza;
   }
@@ -488,7 +507,7 @@ export class Gestionale {
     this.#need("admin");
     if ((await hashPin(String(pin), this.user.salt)) !== this.user.pinHash) fail("PIN non corretto.");
     const sicurezza = this.#dump(), empty = Object.fromEntries(STORES.map((x) => [x, []]));
-    await this.db.replaceAll(empty); this.data = structuredClone(empty); this.user = null; this.seq = 0;
+    this.rev = await this.db.replaceAll(empty); this.data = structuredClone(empty); this.user = null; this.sessionOpen = false; this.seq = 0;
     return sicurezza;
   }
 }

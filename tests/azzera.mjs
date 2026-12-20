@@ -1,7 +1,7 @@
 // Prova: azzeramento sicuro dei dati di prova e ripristino della copia dal primo avvio.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const _pw = createRequire(import.meta.url)("playwright"), devices = _pw.devices, chromium = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium; // BROWSER=webkit → motore di Safari
 const URL = "http://localhost:8765/"; const ok = (m) => console.log("✔", m);
 const b = await chromium.launch(); const ctx = await b.newContext({ ...devices["iPad (gen 7)"], acceptDownloads: true }); const p = await ctx.newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));

@@ -7,7 +7,10 @@ import { inLettere } from "./lettere.js";
 const g = new Gestionale(new IdbDb());
 const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per i test automatici)
 const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
-g.onChange = () => ab.markChange(); // ogni modifica → backup automatico dopo una pausa
+// più finestre sullo stesso iPad (Safari + icona Home): avviso reciproco quando una cambia i dati
+const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("nd-gestionale") : null;
+g.onChange = () => { ab.markChange(); bc?.postMessage("cambiato"); }; // ogni modifica → backup automatico dopo una pausa + avviso alle altre finestre
+if (bc) bc.onmessage = () => g.refresh().then(() => { if (!S.recovery && !(S.view === "scan" && !S.p.res)) render(); }).catch(() => {});
 const $app = document.getElementById("app");
 const S = { view: "home", p: {}, pin: "", loginUser: null, recovery: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
 window.__g = g; // per i test automatici
@@ -25,6 +28,9 @@ function bkBanner() {
   if (age > 86400000 && g.data.ledger.length > 0) return `<div class="err" style="margin:0 0 14px"><div class="row"><div>⚠️ <b>Nessun backup al sicuro${age === Infinity ? "" : " da " + ago(Date.now() - age).replace(" fa", "")}.</b> Se l'iPad si rompe, perdi tutto.${st.cloudError ? `<br><small>Drive: ${esc(st.cloudError)}</small>` : ""}</div><span class="sp"></span>${g.user.ruolo === "admin" ? `<button class="btn" data-act="${st.cloud ? "cloudnow" : "backup"}" style="background:#fff;color:#300">${st.cloud ? "☁️ Salva ora" : "💾 Salva ora"}</button>` : `<span>Avvisa l'amministratore</span>`}</div></div>`;
   return `<div class="card sub" style="margin:0 0 14px;padding:10px 14px"><span class="mut">✅ Ultimo backup al sicuro ${where}: ${ago(Math.max(st.lastFile, st.lastCloud))}${st.pendingCloud && st.cloud ? " · modifiche in attesa di internet" : ""}</span></div>`;
 }
+let idCampo = 0;
+/** collega ogni etichetta al suo campo (serve ai lettori vocali come VoiceOver) */
+function collegaEtichette(root) { root.querySelectorAll("label").forEach((l) => { const el = l.nextElementSibling; if (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !l.htmlFor) { if (!el.id) el.id = "campo" + ++idCampo; l.htmlFor = el.id; } }); }
 const go = (view, p = {}) => { if (view === "impostazioni") { ab.listSnaps().then((l) => { S.snaps = l; if (S.view === "impostazioni") render(); }).catch(() => {}); navigator.storage?.persisted?.().then((v) => { S.persisted = v; if (S.view === "impostazioni") render(); }); } stopScan(); S.sheet = null; if (view !== "catalogo") { S.deliver = null; S.dlist = []; } S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
 function toast(msg, bad) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2600); }
 /** esegue un'azione: ritorna il risultato, oppure `true` se è riuscita senza risultato, oppure `undefined` se c'è stato un errore (già mostrato) */
@@ -52,7 +58,7 @@ function ask(title, fields, ok = "Conferma", note = "") {
       : `<input name="${f.name}" type="${f.type || "text"}" ${f.mode ? `inputmode="${f.mode}"` : ""} value="${esc(f.value ?? "")}" autocomplete="off">`;
     m.innerHTML = `<div><h2>${esc(title)}</h2>${note ? `<p class="mut">${esc(note)}</p>` : ""}${fields.map((f) => `<label>${esc(f.label)}</label>${fld(f)}`).join("")}
       <div class="row" style="margin-top:18px"><button class="btn ghost" data-x="0">Annulla</button><span class="sp"></span><button class="btn pri" data-x="1">${esc(ok)}</button></div></div>`;
-    document.body.appendChild(m);
+    document.body.appendChild(m); collegaEtichette(m);
     m.querySelector("input:not([type=file]),select,textarea")?.focus();
     const pf = m.querySelector("[data-photo]");
     if (pf) pf.onchange = async () => { try { foto = await readPhoto(pf.files[0]); const im = m.querySelector(".ph"); im.src = foto; im.hidden = false; } catch (e) { toast(e.message, true); } };
@@ -158,7 +164,7 @@ function vStorico() {
 }
 function vImpostazioni() {
   const s = g.settings;
-  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato</label><input name="emailBuono" value="${esc(s.emailBuono ?? "")}"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
+  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato (facoltativa)</label><input name="emailBuono" type="email" value="${esc(s.emailBuono ?? "")}" placeholder="nome@esempio.it" autocomplete="off"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
   <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${!u.pinHash ? " · deve scegliere il PIN" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2>
    <p class="mut">Ultimo backup al sicuro: <b>${ago(Math.max(ab.status().lastFile, ab.status().lastCloud))}</b>${ab.status().cloud ? " (Drive automatico attivo)" : ""}</p>
@@ -206,8 +212,8 @@ async function startScan() {
   };
   tick();
 }
-function onScan(code) {
-  let res; try { const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
+async function onScan(code) {
+  let res; try { await g.refresh(); const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
   navigator.vibrate?.(60);
   go("scan", { res });
 }
@@ -240,7 +246,7 @@ function sheetHtml() {
 }
 const MOV = { carico: "Carico", scarico: "Scarico", reso: "Reso", correzione: "Correzione", consegna: "Consegna" };
 function vInventario() {
-  const isA = g.user.ruolo === "admin", all = g.data.prizes.filter((p) => !p.archiviato).sort((a, b) => a.nome.localeCompare(b.nome)), low = g.lowStock();
+  const all = g.data.prizes.filter((p) => !p.archiviato).sort((a, b) => a.nome.localeCompare(b.nome)), low = g.lowStock();
   const list = S.inv.f === "bassa" ? low : all, mv = g.movementsHistory({ tipo: S.inv.tipo || undefined, limit: 150 });
   return `${top("Inventario")}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="card"><div class="pts">${fmt(all.reduce((n, p) => n + p.qta, 0))}</div><div class="mut">pezzi in magazzino</div></div>
    <div class="card"><div class="pts" style="color:${low.length ? "#ffb347" : "var(--ok)"}">${low.length}</div><div class="mut">da riordinare (scarsi o esauriti)</div></div><div class="card"><div class="pts">${all.length}</div><div class="mut">premi in catalogo</div></div></div>
@@ -279,7 +285,7 @@ function render() {
     if (v === "impostazioni" && g.user.ruolo !== "admin") v = "home";
     html = (VIEWS[v] || vHome)();
   }
-  $app.innerHTML = html;
+  $app.innerHTML = html; collegaEtichette($app);
   if (!S.recovery && !g.needsSetup && g.user && S.view === "scan" && !S.p.res) setTimeout(startScan, 0);
   if (!S.recovery && S.sheet && g.user && !g.needsSetup) $app.insertAdjacentHTML("beforeend", sheetHtml());
   const cq = document.getElementById("cq");
@@ -365,7 +371,7 @@ const ACT = {
   cancelv: async (d) => { const v = await ask("Annulla buono", [{ name: "motivo", label: "Motivo obbligatorio" }], "Annulla buono", "I punti tornano nel riquadro."); if (!v) return; if ((await run(() => g.cancelVoucher(d.id, v.motivo))) !== undefined) { toast("Buono annullato"); render(); } },
   redeem: async (d) => {
     const code = d.code === "#" ? document.getElementById("code").value : d.code; if (!code.trim()) return toast("Scrivi il codice", true);
-    const v0 = g.findVoucher(code);
+    await g.refresh(); const v0 = g.findVoucher(code);
     if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
     try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }

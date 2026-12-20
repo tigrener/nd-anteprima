@@ -34,7 +34,7 @@ test("riquadri restano separati e il saldo è la somma", async () => {
   const c = await g.addCustomer({ nome: "Luca" });
   const a = await g.addRiquadro({ customerId: c, punti: 5000 });
   const b = await g.addRiquadro({ customerId: c, punti: 3000 });
-  const d = await g.addRiquadro({ customerId: c, punti: 10000 });
+  await g.addRiquadro({ customerId: c, punti: 10000 });
   assert.equal(g.data.riquadri.length, 3);
   assert.equal(g.balance(c), 18000);
   await g.adjustRiquadro(b, -1000, "premio piccolo");
@@ -370,4 +370,70 @@ test("dopo l'azzeramento si può creare un nuovo amministratore da zero", async 
   const { g } = await setup(); await g.resetEverything("1234");
   const code = await g.createFirstAdmin("Nuovo", "4444"); assert.match(code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/); await g.login(g.data.users[0].id, "4444");
   assert.equal(g.data.riquadri.length, 0); await g.addRiquadro({ punti: 1 }); assert.equal(g.history().length, 1);
+});
+
+// ---------- audit: funzioni prima mai provate ----------
+test("customerVouchers: solo i buoni premio di QUEL cliente; snapshotData non richiede PIN e coincide con il backup", async () => {
+  const { g } = await setup(); const c1 = await g.addCustomer({ nome: "A" }), c2 = await g.addCustomer({ nome: "B" });
+  const r1 = await g.addRiquadro({ customerId: c1, punti: 10 }), r2 = await g.addRiquadro({ customerId: c2, punti: 20 }), r0 = await g.addRiquadro({ punti: 30 });
+  await g.issueVoucher(r1); await g.issueVoucher(r2); await g.issueVoucher(r0);
+  assert.deepEqual(g.customerVouchers(c1).map((v) => v.punti), [10]); assert.deepEqual(g.customerVouchers(c2).map((v) => v.punti), [20]);
+  const dump = g.exportBackup(); const snapshot = JSON.parse(g.snapshotData()).dati; assert.deepEqual(snapshot, JSON.parse(dump).dati);
+  g.logout(); assert.doesNotThrow(() => g.snapshotData()); assert.throws(() => g.exportBackup(), /PIN/);
+});
+
+test("l'email sul buono non è più scritta nel codice: parte vuota e si imposta da Impostazioni", async () => {
+  const { g } = await setup(); assert.equal(g.settings.emailBuono, "");
+  await g.saveSettings({ puntiPerEuro: 1000, emailBuono: "nome@esempio.it" }); assert.equal(g.settings.emailBuono, "nome@esempio.it");
+});
+
+// ---------- PIÙ FINESTRE sullo stesso archivio (Safari + icona Home): nessun doppio incasso, nessun punto perso ----------
+async function dueFinestre() {
+  const db = new MemDb(); const mk = async () => { const g = new Gestionale(db); await g.init(); return g; };
+  const A = await mk(); await A.createFirstAdmin("Riki", "1234"); await A.login(A.data.users[0].id, "1234"); const B = await mk(); await B.login(B.data.users[0].id, "1234");
+  return { db, A, B };
+}
+test("finestre: il buono incassato in A non si può incassare di nuovo in B (anche se B ha dati vecchi)", async () => {
+  const { A, B } = await dueFinestre(); const r = await A.addRiquadro({ punti: 5000 }); const v = await A.issueVoucher(r); await B.refresh();
+  const code = A.data.vouchers.find((x) => x.id === v).codice;
+  assert.equal(B.lookupVoucher(code).stato, "disponibile"); // B lo vede disponibile
+  await A.redeemVoucher(code); assert.equal(B.lookupVoucher(code).stato, "disponibile"); // B NON ha ancora riletto: dati vecchi
+  await rejects(B.redeemVoucher(code), /GIÀ UTILIZZATO/); // ma la scrittura rilegge e ricontrolla
+  assert.equal(A.data.ledger.filter((e) => e.type === "buono_utilizzato").length, 1);
+});
+test("finestre: incasso SIMULTANEO dello stesso buono da A e B → ne passa uno solo (100 volte)", async () => {
+  for (let i = 0; i < 100; i++) {
+    const { A, B } = await dueFinestre(); const r = await A.addRiquadro({ punti: 10 }); const v = await A.issueVoucher(r); await B.refresh(); const code = A.data.vouchers.find((x) => x.id === v).codice;
+    const res = await Promise.allSettled([A.redeemVoucher(code), B.redeemVoucher(code), A.redeemVoucher(code), B.redeemVoucher(code)]);
+    assert.equal(res.filter((x) => x.status === "fulfilled").length, 1, "giro " + i);
+    assert.equal((await A.refresh(), A.data.ledger.filter((e) => e.type === "buono_utilizzato").length), 1);
+  }
+});
+test("finestre: due sottrazioni dallo stesso riquadro non perdono aggiornamenti né vanno sotto zero", async () => {
+  const { A, B } = await dueFinestre(); const r = await A.addRiquadro({ punti: 1000 }); await B.refresh();
+  await A.adjustRiquadro(r, -600, "A"); await rejects(B.adjustRiquadro(r, -600, "B"), /insufficienti/);
+  await B.adjustRiquadro(r, -300, "B2"); await A.refresh(); assert.equal(A.data.riquadri[0].residuo, 100); assert.equal(B.data.riquadri[0].residuo, 100);
+  assert.equal(A.history({ riquadroId: r }).filter((e) => e.type === "sottrazione").length, 2);
+});
+test("finestre: l'ultimo pezzo consegnato da A e B insieme viene consegnato una volta sola; movimenti coerenti", async () => {
+  const { A, B } = await dueFinestre(); const p = await A.addPrize({ nome: "Ultimo", punti: 10, qta: 1 }); await B.refresh();
+  const res = await Promise.allSettled([A.deliverPrize(p), B.deliverPrize(p)]); assert.equal(res.filter((x) => x.status === "fulfilled").length, 1);
+  await A.refresh(); assert.equal(A.data.prizes[0].qta, 0); assert.equal(A.data.movements.filter((m) => m.tipo === "consegna").length, 1);
+  const tot = A.data.movements.reduce((n, m) => n + m.delta, 0); assert.equal(tot, A.data.prizes[0].qta);
+});
+test("finestre: numeri progressivi dello storico e dei buoni senza doppioni", async () => {
+  const { A, B } = await dueFinestre(); const ra = await A.addRiquadro({ punti: 5 }), rb = await B.addRiquadro({ punti: 5 });
+  await Promise.all([A.issueVoucher(ra), B.issueVoucher(rb), A.addCustomer({ nome: "x" }), B.addCustomer({ nome: "y" })]); await A.refresh();
+  const nums = A.data.vouchers.map((v) => v.numero).sort(); assert.deepEqual(nums, [1, 2]);
+  const seqs = A.data.ledger.map((e) => e.seq); assert.equal(new Set(seqs).size, seqs.length, "numeri dello storico ripetuti: " + seqs);
+});
+test("finestre: un utente disattivato in A non può più operare in B; il ripristino in A azzera B", async () => {
+  const { A, B } = await dueFinestre(); const op = await A.addUser({ nome: "Mamma", pin: "5678" }); B.logout(); await B.login(op, "5678");
+  await A.setUserActive(op, false); await rejects(B.addRiquadro({ punti: 1 }), /Sessione non più valida|PIN/); assert.equal(B.user, null);
+  const bk = A.exportBackup(); await A.addRiquadro({ punti: 9 }); await A.importBackup(bk); await B.refresh(); assert.equal(B.data.riquadri.length, 0); // B ha riletto l'archivio ripristinato
+});
+test("finestre: un salvataggio che fallisce non cambia nulla in nessuna finestra", async () => {
+  const { db, A, B } = await dueFinestre(); const r = await A.addRiquadro({ punti: 100 }); await B.refresh();
+  db.failNext = true; await assert.rejects(B.adjustRiquadro(r, -10, "x")); await A.refresh(); assert.equal(A.data.riquadri[0].residuo, 100); assert.equal(B.data.riquadri[0].residuo, 100);
+  await B.adjustRiquadro(r, -10, "x"); await A.refresh(); assert.equal(A.data.riquadri[0].residuo, 90);
 });

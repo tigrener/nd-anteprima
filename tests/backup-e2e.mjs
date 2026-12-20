@@ -2,13 +2,13 @@
 import http from "node:http";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
-const TOKEN = "CODICE-DI-PROVA-1234567", files = []; let hits = 0;
+const _pw = createRequire(import.meta.url)("playwright"), devices = _pw.devices, chromium = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium; // BROWSER=webkit → motore di Safari
+const TOKEN = "CODICE-DI-PROVA-1234567", files = [];
 const drive = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*"); res.setHeader("Access-Control-Allow-Headers", "*");
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   let body = ""; req.on("data", (c) => (body += c)); req.on("end", () => {
-    hits++; res.setHeader("Content-Type", "application/json"); let b; try { b = JSON.parse(body); } catch { return res.end(JSON.stringify({ ok: false, error: "json" })); }
+    res.setHeader("Content-Type", "application/json"); let b; try { b = JSON.parse(body); } catch { return res.end(JSON.stringify({ ok: false, error: "json" })); }
     if (b.token !== TOKEN) return res.end(JSON.stringify({ ok: false, error: "Codice non corretto." }));
     if (b.action === "ping") return res.end(JSON.stringify({ ok: true }));
     files.push({ nome: b.nome, data: b.data }); res.end(JSON.stringify({ ok: true, nome: b.nome }));

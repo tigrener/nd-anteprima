@@ -51,7 +51,7 @@ export class AutoBackup {
     if (!this.g.data?.users?.length) return false; // niente copie di un archivio ancora vuoto
     const last = Number(this.ls.getItem(K.snap) || 0);
     if (!force && (this.ls.getItem(K.dLocal) !== "1" || this.now() - last < this.minSnap)) return false;
-    const json = this.g.snapshotData(); const ts = this.now();
+    await this.g.refresh?.(); const json = this.g.snapshotData(); const ts = this.now();
     await this.snaps.put({ id: "s" + ts, ts, json });
     const all = await this.snaps.list(); for (const old of all.slice(KEEP)) await this.snaps.remove(old.id);
     this.ls.setItem(K.snap, String(ts)); this.ls.removeItem(K.dLocal); return true;
@@ -71,7 +71,7 @@ export class AutoBackup {
     if (!this.cloudConfigured || !this.g.data?.users?.length) return false;
     if (!force && (this.ls.getItem(K.dCloud) !== "1" || this.now() - Number(this.ls.getItem(K.cloud) || 0) < this.minCloud)) return false;
     if (!this.isOnline()) return false;
-    const json = this.g.snapshotData(), d = new Date(this.now()), p = (x) => String(x).padStart(2, "0");
+    await this.g.refresh?.(); const json = this.g.snapshotData(), d = new Date(this.now()), p = (x) => String(x).padStart(2, "0");
     const nome = `backup-nd-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
     try {
       await this.#post({ token: this.ls.getItem(K.token), nome, data: json });

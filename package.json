@@ -1,0 +1,24 @@
+{
+  "name": "nd-gestionale",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Night and Day Claudi — gestionale (punti, buoni, premi, inventario). Strumenti SOLO per lo sviluppo: l'app pubblicata non usa nessuna dipendenza.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "lint": "eslint src tests scripts sw.js eslint.config.mjs",
+    "audit:app": "node scripts/audit.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test": "node scripts/run-all.mjs",
+    "test:veloce": "node scripts/run-all.mjs --veloce",
+    "backup:check": "node scripts/backup-check.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "server": "node scripts/server.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import assert from "node:assert/strict";
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const _pw = createRequire(import.meta.url)("playwright"), devices = _pw.devices, chromium = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium; // BROWSER=webkit → motore di Safari
 const URL = "http://localhost:8765/", dir = fs.mkdtempSync(path.join(os.tmpdir(), "ndcat-"));
 const ok = (m) => console.log("✔", m);
 const colors = { peluche: "0x2f80ed", cuffie: "0x222222", borraccia: "0xf2994a", orologio: "0x27ae60" };
@@ -74,6 +74,6 @@ const t = await p.evaluate(async () => { const t0 = performance.now(); const el 
 ok(`150 premi con foto (${perf.kb} KB ciascuna): la ricerca risponde in ${t} ms`); assert.ok(t < 600, "ricerca troppo lenta: " + t);
 await p.reload(); await p.waitForSelector("text=Chi sei?"); await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234");
 const tl = Date.now(); await p.click("text=Catalogo premi"); await p.waitForSelector(".pz img"); ok(`apertura catalogo con 154 premi: ${Date.now() - tl} ms`);
-await ctx.setOffline(true); await p.reload(); await p.waitForSelector("text=Chi sei?"); await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234"); await p.click("text=Catalogo premi"); await p.waitForSelector(".pz img"); ok("catalogo con foto aperto SENZA internet"); await ctx.setOffline(false);
+await ctx.setOffline(true); if (process.env.BROWSER === "webkit") await p.click("[data-act=logout]"); else await p.reload(); /* su WebKit il ricaricamento offline simulato non è affidabile: lo copre tests/offline.mjs (server spento davvero) */ await p.waitForSelector("text=Chi sei?"); await p.click("[data-act=pickuser]:has-text('Riki')"); await pin("1234"); await p.click("text=Catalogo premi"); await p.waitForSelector(".pz img"); ok("catalogo con foto aperto SENZA internet"); await ctx.setOffline(false);
 assert.deepEqual(errs.filter((e) => !/favicon/.test(e)), []); ok("nessun errore nella console");
 await b.close(); fs.rmSync(dir, { recursive: true, force: true }); console.log("\nCATALOGO OK");

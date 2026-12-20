@@ -33,3 +33,15 @@ Ultimo aggiornamento: 20/12/2026
 - Grafica del buono stampato come quello giallo cartaceo (serve il file del logo) + stampante termica (da scegliere insieme).
 - Caricare i premi veri (dal video della giostra) e i loro punti.
 - Pubblicazione (GitHub Pages, serve un nuovo repository; l'app deve stare su HTTPS per usare la fotocamera).
+
+
+## Modalità autonoma (ramo `autonomo-dev`, NON ancora in produzione)
+- Copia di sicurezza della produzione: ramo `backup-pre-modalita-autonoma` (c93f005).
+- **Difetto corretto**: con due finestre aperte (Safari + icona Home) un buono si poteva incassare due volte, i punti si potevano perdere e l'ultimo pezzo consegnare due volte. Ora ogni scrittura controlla la revisione dei dati (IndexedDB v3, tabella `meta`) e rilegge se un'altra finestra ha scritto. Provato: 5 prove nel browser, prove di concorrenza, 9.000 operazioni casuali.
+- Aggiornamento dei dati: provato partendo dalla versione in produzione (archivio v2 → v3) senza perdere nulla.
+- Service worker: chiede sempre al server se i file sono cambiati (gli aggiornamenti si vedono subito).
+- Email sul buono: non più scritta nel codice pubblico, si imposta in Impostazioni.
+- Accessibilità: etichette collegate ai campi (axe-core: 0 problemi su 14 schermate).
+- Strumenti: ESLint, axe-core, WebKit; audit, invarianti, backup-check, release-check; 6 skill. Vedi `docs/STRUMENTI.md`.
+- Prove: logica, fuzz, audit, strumenti, skill + 11 prove nel browser su Chrome e su Safari/WebKit.
+- Per pubblicare serve la conferma del proprietario (skill `release-sicura`). Prima di pubblicare: nuova copia di sicurezza della produzione e aumento versione cache (già `nd-gest-v13`).
