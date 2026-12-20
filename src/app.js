@@ -1,11 +1,15 @@
 import { Gestionale, AppError, BANDS } from "./core.js";
 import { IdbDb } from "./db.js";
+import { AutoBackup, IdbSnapStore } from "./backup.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { inLettere } from "./lettere.js";
 
 const g = new Gestionale(new IdbDb());
+const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per i test automatici)
+const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
+g.onChange = () => ab.markChange(); // ogni modifica → backup automatico dopo una pausa
 const $app = document.getElementById("app");
-const S = { view: "home", p: {}, pin: "", loginUser: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" } };
+const S = { view: "home", p: {}, pin: "", loginUser: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
 window.__g = g; // per i test automatici
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,7 +18,14 @@ const dt = (ts) => new Date(ts).toLocaleString("it-IT", { dateStyle: "short", ti
 const qrSvg = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 3},${r + 3}h1v1h-1z`;
   return `<svg class="qr" viewBox="0 0 ${n + 6} ${n + 6}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
-const go = (view, p = {}) => { stopScan(); S.sheet = null; if (view !== "catalogo") { S.deliver = null; S.dlist = []; } S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
+const ago = (ts) => { if (!ts) return "mai"; const m = Math.round((Date.now() - ts) / 60000); return m < 2 ? "adesso" : m < 60 ? `${m} minuti fa` : m < 1440 ? `${Math.round(m / 60)} ore fa` : `${Math.round(m / 1440)} giorni fa`; };
+function bkBanner() {
+  const st = ab.status(), age = ab.safeAge();
+  const where = st.cloud ? "su Drive" : "in un file";
+  if (age > 86400000 && g.data.ledger.length > 0) return `<div class="err" style="margin:0 0 14px"><div class="row"><div>⚠️ <b>Nessun backup al sicuro${age === Infinity ? "" : " da " + ago(Date.now() - age).replace(" fa", "")}.</b> Se l'iPad si rompe, perdi tutto.${st.cloudError ? `<br><small>Drive: ${esc(st.cloudError)}</small>` : ""}</div><span class="sp"></span>${g.user.ruolo === "admin" ? `<button class="btn" data-act="${st.cloud ? "cloudnow" : "backup"}" style="background:#fff;color:#300">${st.cloud ? "☁️ Salva ora" : "💾 Salva ora"}</button>` : `<span>Avvisa l'amministratore</span>`}</div></div>`;
+  return `<div class="card sub" style="margin:0 0 14px;padding:10px 14px"><span class="mut">✅ Ultimo backup al sicuro ${where}: ${ago(Math.max(st.lastFile, st.lastCloud))}${st.pendingCloud && st.cloud ? " · modifiche in attesa di internet" : ""}</span></div>`;
+}
+const go = (view, p = {}) => { if (view === "impostazioni") { ab.listSnaps().then((l) => { S.snaps = l; if (S.view === "impostazioni") render(); }).catch(() => {}); navigator.storage?.persisted?.().then((v) => { S.persisted = v; if (S.view === "impostazioni") render(); }); } stopScan(); S.sheet = null; if (view !== "catalogo") { S.deliver = null; S.dlist = []; } S.view = view; S.p = p; S.err = ""; render(); window.scrollTo(0, 0); };
 function toast(msg, bad) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2600); }
 async function run(fn) { try { const r = await fn(); return r; } catch (e) { if (e instanceof AppError) toast(e.message, true); else { console.error(e); toast("Errore: " + e.message, true); } return undefined; } }
 
@@ -74,7 +85,7 @@ function vHome() {
   const aperti = g.data.riquadri.filter((r) => r.stato === "aperto").length;
   const disp = g.data.vouchers.filter((v) => v.kind === "premio" && g.voucherStatus(v) === "disponibile").length;
   const B = (v, t, s, cls = "", dis = false) => `<button class="big ${cls}" ${dis ? "disabled" : `data-go="${v}"`}><b>${t}</b><span>${s}</span></button>`;
-  return `${top(g.settings.nomeAttivita, "")}<div class="grid">
+  return `${top(g.settings.nomeAttivita, "")}${bkBanner()}<div class="grid">
   ${B("nuovo", "➕ Nuovo accumulo", "Aggiungi punti a un cliente")}
   ${B("scan", "📷 Scansiona QR", "Vedi punti e omaggi del cliente", "gold")}
   ${B("convalida", "⌨️ Scrivi il codice", "Se il QR non si legge")}
@@ -140,9 +151,18 @@ function vImpostazioni() {
   const s = g.settings;
   return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato</label><input name="emailBuono" value="${esc(s.emailBuono ?? "")}"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
   <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
-  <div class="card"><h2>Backup</h2><p class="mut">Salva una copia di tutti i dati. Fallo ogni sera: se l'iPad si rompe, i dati stanno nel file. ${lastBackupText()}</p><div class="row"><button class="btn pri" data-act="backup">💾 Salva backup adesso</button><button class="btn" data-act="restore">♻️ Ripristina da file</button></div><input type="file" id="rf" accept=".json" hidden></div>`;
+  <div class="card"><h2>Backup</h2>
+   <p class="mut">Ultimo backup al sicuro: <b>${ago(Math.max(ab.status().lastFile, ab.status().lastCloud))}</b>${ab.status().cloud ? " (Drive automatico attivo)" : ""}</p>
+   <div class="row"><button class="btn pri" data-act="backup">💾 Salva file (condividi / File)</button>${ab.cloudConfigured ? `<button class="btn ok" data-act="cloudnow">☁️ Salva su Drive adesso</button>` : ""}<button class="btn" data-act="restore">♻️ Ripristina da file</button></div><input type="file" id="rf" accept=".json" hidden>
+   <p class="mut" style="font-size:14px">Spazio sull'iPad protetto dalla cancellazione automatica: <b>${S.persisted === null ? "controllo…" : S.persisted ? "sì ✅" : "non garantito ⚠️ (installa l'app dalla schermata Home)"}</b></p></div>
+  <div class="card"><h2>☁️ Backup automatico su Google Drive</h2><p class="mut">Gratis. Ogni volta che c'è internet, i dati vengono copiati in una cartella del tuo Drive. Istruzioni: <b>docs/BACKUP.md</b>.</p>
+   ${ab.status().cloudError ? `<div class="err">Ultimo errore: ${esc(ab.status().cloudError)}</div>` : ""}
+   <form data-form="cloud"><label>Indirizzo del servizio (finisce con /exec)</label><input name="url" value="${esc(localStorage.getItem("nd_cloud_url") || "")}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"><label>Codice segreto (lo stesso messo nello script)</label><input name="token" type="password" value="${esc(localStorage.getItem("nd_cloud_token") || "")}" autocomplete="off">
+   <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button><button type="button" class="btn ghost" data-act="gentoken">🎲 Genera un codice</button></div></form></div>
+  <div class="card"><h2>🗂️ Copie automatiche sull'iPad</h2><p class="mut">Una ogni 10 minuti circa quando cambia qualcosa (ultime 30). Servono per tornare indietro dopo un errore, ma <b>non</b> proteggono se l'iPad si rompe.</p>
+   <table>${S.snaps.slice(0, 6).map((x) => `<tr><td>${dt(x.ts)}</td><td>${x.kb} KB</td><td style="text-align:right"><button class="btn sm ghost" data-act="restoresnap" data-id="${x.id}">Ripristina</button></td></tr>`).join("") || `<tr><td class="mut">Ancora nessuna copia.</td></tr>`}</table></div>`;
 }
-const lastBackupText = () => { const t = localStorage.getItem("nd_last_backup"); return t ? `Ultimo backup: ${dt(Number(t))}.` : "<b>Non hai ancora fatto nessun backup.</b>"; };
+
 
 function vScan() {
   const r = S.p.res;
@@ -286,7 +306,20 @@ const ACT = {
   newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
   pinuser: async (d) => { const v = await ask("Nuovo PIN", [{ name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }]); if (!v) return; await run(() => g.changePin(d.id, v.pin)).then((r) => r === undefined && toast("PIN cambiato")); },
   toggleuser: async (d) => { const u = g.data.users.find((x) => x.id === d.id); await run(() => g.setUserActive(d.id, !u.attivo)); render(); },
-  backup: async () => { const json = await run(() => g.exportBackup()); if (!json) return; await download(`backup-nd-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, json); localStorage.setItem("nd_last_backup", String(Date.now())); toast("Backup salvato 💾"); render(); },
+  backup: async () => {
+    const json = await run(() => g.exportBackup()); if (!json) return;
+    const name = `backup-nd-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, file = new File([json], name, { type: "application/json" });
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Backup Night and Day" }); ab.noteFileSaved(); toast("Backup salvato 💾"); return render(); } }
+    catch (e) { if (e.name === "AbortError") return; } // annullato dall'utente
+    await download(name, json); ab.noteFileSaved(); toast("Backup scaricato 💾"); render();
+  },
+  cloudnow: async () => { toast("Salvo su Drive…"); const ok = await ab.cloudBackup({ force: true }); toast(ok ? "Salvato su Drive ☁️" : "Non riuscito: " + (ab.status().cloudError || "controlla internet"), !ok); render(); },
+  gentoken: () => { const a = crypto.getRandomValues(new Uint8Array(18)); const t = [...a].map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""); const f = document.querySelector("form[data-form=cloud] [name=token]"); f.type = "text"; f.value = t; toast("Codice generato: copialo anche nello script di Google"); },
+  restoresnap: async (d) => {
+    if (!(await confirmBox("Tornare a questa copia?", "I dati attuali verranno sostituiti. Prima ti scarico una copia di sicurezza di quelli di adesso.", "Ripristina"))) return;
+    const json = await ab.getSnap(d.id); if (!json) return toast("Copia non trovata", true);
+    const sic = await run(() => g.importBackup(json)); if (sic) { await download("copia-sicurezza-prima-del-ripristino.json", sic); toast("Copia ripristinata. Rientra con il PIN."); S.loginUser = null; go("home"); }
+  },
   restore: () => document.getElementById("rf").click(),
 };
 document.addEventListener("click", (e) => {
@@ -310,13 +343,20 @@ document.addEventListener("submit", async (e) => {
     const showErr = (m) => { let e = f.querySelector(".err"); if (!e) { e = document.createElement("div"); e.className = "err"; f.querySelector("p").before(e); } e.textContent = m; }; // senza svuotare i campi
     if (d.pin !== d.pin2) return showErr("I due PIN non sono uguali.");
     try { await g.createFirstAdmin(d.nome, d.pin); await g.login(g.data.users[0].id, d.pin); go("home"); } catch (x) { showErr(x.message); }
+  } else if (f.dataset.form === "cloud") {
+    ab.setCloud(d.url, d.token); if (!ab.cloudConfigured) { toast("Scrivi indirizzo e codice", true); return render(); }
+    try { await ab.ping(); toast("Collegamento riuscito ✅"); ab.markChange(); ab.run({ force: true }).then(render); } catch (x) { toast(x.message, true); }
+    render();
   } else if (f.dataset.form === "settings") { if ((await run(() => g.saveSettings(d))) === undefined) toast("Impostazioni salvate"); render(); }
 });
 
 // ---------- avvio ----------
 (async () => {
   await g.init();
-  if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  if (navigator.storage?.persist) navigator.storage.persist().then((v) => { S.persisted = v; }).catch(() => {});
+  window.addEventListener("online", () => ab.run().then(() => S.view === "home" && g.user && render()).catch(() => {}));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") ab.run().catch(() => {}); });
+  ab.run().catch(() => {}); // all'avvio: se c'è qualcosa da salvare, lo salva
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   render();
 })();

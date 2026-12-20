@@ -66,6 +66,7 @@ export class Gestionale {
           const i = this.data[store].findIndex((r) => r.id === rec.id);
           if (i >= 0) this.data[store][i] = rec; else this.data[store].push(rec);
         }
+        try { this.onChange?.(); } catch { /* il backup automatico non deve mai bloccare un'operazione */ }
       }
       return out;
     };
@@ -371,8 +372,10 @@ export class Gestionale {
   }
 
   // ---- backup ----
-  exportBackup() {
-    this.#need("admin");
+  /** copia di tutti i dati, SENZA controllo permessi: la usa solo l'app per i backup automatici */
+  snapshotData() { return this.#dump(); }
+  exportBackup() { this.#need("admin"); return this.#dump(); }
+  #dump() {
     return JSON.stringify({ app: "nd-gestionale", versione: 1, creato: this.now(), dati: Object.fromEntries(STORES.map((s) => [s, this.data[s]])) });
   }
   /** ripristino: PRIMA ritorna una copia di sicurezza dei dati attuali (da salvare), poi sostituisce */

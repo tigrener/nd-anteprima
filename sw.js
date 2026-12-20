@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche senza internet (dopo la prima apertura con rete).
-const V = "nd-gest-v5";
-const FILES = ["./", "index.html", "style.css", "manifest.json", "src/app.js", "src/core.js", "src/db.js", "src/lettere.js", "assets/logo.png", "assets/logo-termica.png", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs", "icon-180.png", "icon-512.png"];
+const V = "nd-gest-v6";
+const FILES = ["./", "index.html", "style.css", "manifest.json", "src/app.js", "src/core.js", "src/db.js", "src/backup.js", "src/lettere.js", "assets/logo.png", "assets/logo-termica.png", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
