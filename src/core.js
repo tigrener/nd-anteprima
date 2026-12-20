@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   nomeAttivita: "Night and Day Claudi",
   puntiPerEuro: 1000,
   scadenzaGiorni: 0, // 0 = i buoni non scadono
+  euroPerFish: 5, // INTERNO: una fish gialla = 5 euro spesi dal cliente
 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
 
@@ -133,12 +134,13 @@ export class Gestionale {
   // ---- impostazioni ----
   async saveSettings(p) {
     this.#need("admin");
-    const pe = Number(p.puntiPerEuro), sc = Number(p.scadenzaGiorni ?? 0);
+    const pe = Number(p.puntiPerEuro), sc = Number(p.scadenzaGiorni ?? 0), ef = Number(p.euroPerFish ?? 5);
+    if (!(ef > 0)) fail("Il valore di una fish gialla deve essere maggiore di zero.");
     if (!(pe > 0)) fail("La conversione punti/euro deve essere maggiore di zero.");
     if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
     await this.#tx((t) => {
       const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
-      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef };
       t.put("settings", n);
       this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
     });
@@ -164,14 +166,29 @@ export class Gestionale {
     return this.data.riquadri.filter((r) => (r.customerId ?? null) === customerId && r.stato === "aperto").reduce((s, r) => s + r.residuo, 0);
   }
 
+  // ---- fish gialle: INFORMAZIONE INTERNA (mai sul buono del cliente) ----
+  fishTotal(customerId = null) { return this.data.riquadri.filter((r) => (r.customerId ?? null) === customerId).reduce((n, r) => n + (r.fish || 0), 0); }
+  /** quanto ha speso il cliente: solo amministratore */
+  spesaCliente(customerId) { this.#need("admin"); return this.fishTotal(customerId) * this.settings.euroPerFish; }
+  async setFish(riquadroId, fish, motivo) {
+    this.#need("admin"); fish = Number(fish); motivo = String(motivo || "").trim();
+    if (!Number.isInteger(fish) || fish < 0) fail("Le fish gialle devono essere un numero intero."); if (!motivo) fail("Scrivi il motivo.");
+    await this.#tx((t) => {
+      const r = t.get("riquadri", riquadroId); if (!r) fail("Riquadro non trovato.");
+      const old = r.fish || 0; r.fish = fish; t.put("riquadri", r);
+      this.#log(t, { type: "fish_corrette", riquadroId, customerId: r.customerId, delta: 0, note: `fish ${old}→${fish} · ${motivo}` });
+    });
+  }
+
   // ---- riquadri (ogni accumulo resta separato) ----
-  async addRiquadro({ customerId = null, punti, nota = "" }) {
-    this.#need("base"); punti = Number(punti);
+  async addRiquadro({ customerId = null, punti, fish = 0, nota = "" }) {
+    this.#need("base"); punti = Number(punti); fish = Number(fish || 0);
+    if (!Number.isInteger(fish) || fish < 0) fail("Le fish gialle devono essere un numero intero (0 se non ce ne sono).");
     if (!Number.isInteger(punti) || punti <= 0) fail("I punti devono essere un numero intero maggiore di zero.");
     return this.#tx((t) => {
       if (customerId && !t.get("customers", customerId)) fail("Cliente non trovato.");
-      const r = t.put("riquadri", { id: uid("r"), customerId, iniziale: punti, residuo: punti, stato: "aperto", nota: String(nota), creato: this.now(), voucherId: null });
-      this.#log(t, { type: "accumulo", riquadroId: r.id, customerId, delta: punti, saldoRiquadro: punti, note: nota || "Nuovo accumulo" });
+      const r = t.put("riquadri", { id: uid("r"), customerId, iniziale: punti, residuo: punti, fish, stato: "aperto", nota: String(nota), creato: this.now(), voucherId: null });
+      this.#log(t, { type: "accumulo", riquadroId: r.id, customerId, delta: punti, saldoRiquadro: punti, note: (nota || "Nuovo accumulo") + (fish ? ` · ${fish} fish gialle` : "") });
       return r.id;
     });
   }

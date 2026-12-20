@@ -177,3 +177,25 @@ test("impostazioni: conversione modificabile", async () => {
   assert.equal(g.euro(5000), 10);
   await rejects(g.saveSettings({ puntiPerEuro: 0 }), /maggiore di zero/);
 });
+
+test("fish gialle: salvate per giocata, spesa visibile solo all'admin, correzione con motivo", async () => {
+  const { g, opId } = await setup();
+  const c = await g.addCustomer({ nome: "Giulia" });
+  await g.addRiquadro({ customerId: c, punti: 2550, fish: 23 });
+  await g.addRiquadro({ customerId: c, punti: 1000, fish: 229 });
+  assert.equal(g.fishTotal(c), 252); assert.equal(g.spesaCliente(c), 1260);
+  await rejects(g.addRiquadro({ customerId: c, punti: 10, fish: -1 }), /fish/);
+  await g.setFish(g.data.riquadri[0].id, 20, "contate male"); assert.equal(g.fishTotal(c), 249);
+  await rejects(g.setFish(g.data.riquadri[0].id, 5, ""), /motivo/);
+  g.logout(); await g.login(opId, "5678");
+  await rejects(async () => g.spesaCliente(c), /permesso/);
+  await rejects(g.setFish(g.data.riquadri[0].id, 1, "x"), /permesso/);
+});
+
+test("le fish gialle NON finiscono nel buono del cliente", async () => {
+  const { g } = await setup();
+  const r = await g.addRiquadro({ punti: 2550, fish: 23 }); const id = await g.issueVoucher(r);
+  const v = g.data.vouchers.find((x) => x.id === id);
+  assert.ok(!JSON.stringify(v).toLowerCase().includes("fish"));
+  assert.equal(v.punti, 2550); // le fish non si sommano ai punti
+});
