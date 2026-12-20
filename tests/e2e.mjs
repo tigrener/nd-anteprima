@@ -33,14 +33,14 @@ await p.locator("[data-act=sottrai]").nth(0).click(); await modal({ punti: "500"
 await p.waitForTimeout(200); assert.match(await p.textContent(".pts"), /17\.500/); ok("sottrazione con motivo, saldo 17.500");
 
 // emissione buono
-await p.click("[data-act=addriq]"); await modal({ punti: "2550", fish: "23" }); await p.waitForSelector("text=23 fish"); ok("giocata con 23 fish gialle: visibile all'interno");
+await p.click("[data-act=addriq]"); await modal({ punti: "2550", fish: "23" }); await p.waitForSelector("text=23 buoni omaggio"); ok("giocata con 23 buoni omaggio: visibile all'interno");
 const riqVisibile = p.locator(".card.sub", { hasText: "3.000" });
 await riqVisibile.locator("[data-act=emetti]").click(); await p.click('.modal [data-x="1"]');
 await p.waitForSelector(".code"); const codice = (await p.textContent(".code")).trim();
-assert.match(codice, /^ND-[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!/fish/i.test(await p.locator("#app").innerText()) && !/fish/i.test(await p.locator(".ticket").evaluate((e) => e.textContent)), "fish sul buono!"); ok("nessuna fish sul buono (schermo e stampa)"); ok("buono emesso " + codice); await shot("buono");
+assert.match(codice, /^ND-[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.ok(!/fish|omaggio|giall/i.test(await p.locator(".ticket").evaluate((e) => e.textContent)) && (await p.locator(".ticket svg.qr").count()) === 1, "omaggi sul buono o QR mancante!"); ok("nessuna fish sul buono (schermo e stampa)"); ok("buono emesso " + codice); await shot("buono");
 
 // convalida: ok, poi secondo tentativo bloccato
-await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Convalida buono");
+await p.click("text=‹ Indietro"); await p.click("text=‹ Indietro"); await p.click("text=Scrivi il codice");
 await p.fill("#code", codice.toLowerCase()); await p.click("[data-act=redeem]"); await p.click('.modal [data-x="1"]');
 await p.waitForSelector("text=CONVALIDATO"); ok("buono convalidato");
 await p.fill("#code", codice); await p.click("[data-act=redeem]");
@@ -50,10 +50,10 @@ await p.fill("#code", "ND-AAAA-BBBB"); await p.click("[data-act=redeem]"); await
 
 // operatore + gialli
 await p.click("text=‹ Indietro"); await p.click("text=Impostazioni");
-await p.click("[data-act=newuser]"); await modal({ nome: "Mamma", pin: "5678", ruolo: "operatore", gialli: "0" }); await p.waitForSelector("text=Mamma");
+await p.click("[data-act=newuser]"); await modal({ nome: "Mamma", pin: "5678", ruolo: "operatore" }); await p.waitForSelector("text=Mamma");
 await p.click("text=‹ Indietro"); await p.click("[data-act=logout]"); await p.waitForSelector("text=Chi sei?");
 await p.click("[data-act=pickuser]:has-text('Mamma')"); await pin("5678"); await p.waitForSelector("text=Nuovo accumulo");
-assert.equal(await p.locator("text=Buoni gialli").count(), 0); assert.equal(await p.locator("text=Impostazioni").count(), 0);
+assert.equal(await p.locator("text=Impostazioni").count(), 0);
 ok("operatore: niente buoni gialli, niente impostazioni");
 await p.click("[data-act=logout]");
 

@@ -73,7 +73,7 @@ export class Gestionale {
   #need(perm) {
     if (!this.user) fail("Devi prima entrare con il tuo PIN.");
     const u = this.user;
-    const ok = u.ruolo === "admin" || (perm === "gialli" && u.gialli) || (perm === "base");
+    const ok = u.ruolo === "admin" || perm === "base";
     if (!ok) fail("Non hai il permesso per questa operazione.");
   }
   #log(t, e) {
@@ -87,16 +87,16 @@ export class Gestionale {
     this.#checkPin(pin);
     await this.#tx(async (t) => {
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      t.put("users", { id: uid("u"), nome: String(nome).trim() || "Amministratore", ruolo: "admin", gialli: true, attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      t.put("users", { id: uid("u"), nome: String(nome).trim() || "Amministratore", ruolo: "admin", attivo: true, salt, pinHash: await hashPin(pin, salt) });
     });
   }
   #checkPin(pin) { if (!/^\d{4,8}$/.test(String(pin))) fail("Il PIN deve avere da 4 a 8 numeri."); }
-  async addUser({ nome, pin, ruolo = "operatore", gialli = false }) {
+  async addUser({ nome, pin, ruolo = "operatore" }) {
     this.#need("admin"); this.#checkPin(pin);
     nome = String(nome || "").trim(); if (!nome) fail("Scrivi il nome.");
     return this.#tx(async (t) => {
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      const u = t.put("users", { id: uid("u"), nome, ruolo, gialli: ruolo === "admin" ? true : !!gialli, attivo: true, salt, pinHash: await hashPin(pin, salt) });
+      const u = t.put("users", { id: uid("u"), nome, ruolo, attivo: true, salt, pinHash: await hashPin(pin, salt) });
       this.#log(t, { type: "utente_creato", note: `${nome} (${ruolo})` });
       return u.id;
     });
@@ -176,7 +176,7 @@ export class Gestionale {
     await this.#tx((t) => {
       const r = t.get("riquadri", riquadroId); if (!r) fail("Riquadro non trovato.");
       const old = r.fish || 0; r.fish = fish; t.put("riquadri", r);
-      this.#log(t, { type: "fish_corrette", riquadroId, customerId: r.customerId, delta: 0, note: `fish ${old}→${fish} · ${motivo}` });
+      this.#log(t, { type: "fish_corrette", riquadroId, customerId: r.customerId, delta: 0, note: `buoni omaggio ${old}→${fish} · ${motivo}` });
     });
   }
 
@@ -188,7 +188,7 @@ export class Gestionale {
     return this.#tx((t) => {
       if (customerId && !t.get("customers", customerId)) fail("Cliente non trovato.");
       const r = t.put("riquadri", { id: uid("r"), customerId, iniziale: punti, residuo: punti, fish, stato: "aperto", nota: String(nota), creato: this.now(), voucherId: null });
-      this.#log(t, { type: "accumulo", riquadroId: r.id, customerId, delta: punti, saldoRiquadro: punti, note: (nota || "Nuovo accumulo") + (fish ? ` · ${fish} fish gialle` : "") });
+      this.#log(t, { type: "accumulo", riquadroId: r.id, customerId, delta: punti, saldoRiquadro: punti, note: (nota || "Nuovo accumulo") + (fish ? ` · ${fish} buoni omaggio` : "") });
       return r.id;
     });
   }
@@ -233,19 +233,16 @@ export class Gestionale {
       return v.id;
     });
   }
-  /** buono giallo: solo uso interno, non legato a clienti, permesso speciale */
-  async issueYellow({ punti, motivo }) {
-    this.#need("gialli"); punti = Number(punti);
-    if (!Number.isInteger(punti) || punti <= 0) fail("I punti devono essere un numero intero maggiore di zero.");
-    motivo = String(motivo || "").trim(); if (!motivo) fail("Scrivi a cosa serve il buono giallo.");
-    return this.#tx((t) => {
-      const v = t.put("vouchers", { id: uid("v"), codice: this.#newCode(t, "NY"), kind: "giallo", punti, riquadroId: null, customerId: null, stato: "disponibile", emesso: this.now(), scade: null, usato: null, usatoDa: null, motivo });
-      this.#log(t, { type: "giallo_emesso", voucherId: v.id, delta: 0, note: `${v.codice} · ${punti} punti · ${motivo}` });
-      return v.id;
-    });
-  }
   findVoucher(codice) {
     const n = normCode(codice); return this.data.vouchers.find((v) => normCode(v.codice) === n) || null;
+  }
+  /** Scansione del QR: mostra punti e buoni omaggio (INTERNO, solo sull'iPad). Non cambia nulla. */
+  lookupVoucher(codice) {
+    if (!this.user) fail("Devi prima entrare con il tuo PIN.");
+    const v = this.findVoucher(codice); if (!v) return null;
+    const r = v.riquadroId ? this.data.riquadri.find((x) => x.id === v.riquadroId) : null;
+    const c = v.customerId ? this.data.customers.find((x) => x.id === v.customerId) : null;
+    return { voucher: v, stato: this.voucherStatus(v), punti: v.punti, omaggio: r?.fish || 0, cliente: c?.nome || null, nota: r?.nota || "" };
   }
   /** convalida ATOMICA: la lettura e la scrittura avvengono nella stessa transazione, una alla volta */
   async redeemVoucher(codice) {
@@ -254,7 +251,6 @@ export class Gestionale {
       const n = normCode(codice);
       const v = t.all("vouchers").find((x) => normCode(x.codice) === n);
       if (!v) fail("Buono non riconosciuto: potrebbe essere falso.");
-      if (v.kind === "giallo" && !(this.user.ruolo === "admin" || this.user.gialli)) fail("Questo buono è solo per uso interno.");
       const st = this.voucherStatus(v);
       if (st === "utilizzato") fail(`Buono GIÀ UTILIZZATO il ${new Date(v.usato).toLocaleString("it-IT")}.`);
       if (st === "annullato") fail("Buono ANNULLATO.");
@@ -277,7 +273,7 @@ export class Gestionale {
       this.#log(t, { type: "buono_annullato", voucherId: id, riquadroId: v.riquadroId, customerId: v.customerId, delta: v.riquadroId ? v.punti : 0, note: `${v.codice} · ${motivo}` });
     });
   }
-  /** elenco buoni visibili all'area clienti: MAI i gialli */
+  /** elenco buoni visibili all'area clienti (le fish/buoni omaggio non sono mai nei buoni) */
   customerVouchers(customerId) {
     return this.data.vouchers.filter((v) => v.kind === "premio" && v.customerId === customerId);
   }

@@ -9,8 +9,7 @@ async function setup() {
   await g.init(); await g.createFirstAdmin("Riki", "1234");
   const admin = g.data.users[0]; await g.login(admin.id, "1234");
   const opId = await g.addUser({ nome: "Mamma", pin: "5678" });
-  const gialId = await g.addUser({ nome: "Papà", pin: "1111", gialli: true });
-  return { g, db, admin, opId, gialId };
+  return { g, db, admin, opId };
 }
 const rejects = (p, re) => assert.rejects(p, (e) => e instanceof AppError && (!re || re.test(e.message)));
 
@@ -119,21 +118,6 @@ test("annullamento (solo admin): i punti tornano nel riquadro, il buono non vale
   await rejects(g.cancelVoucher(id2, "tardi"), /ancora disponibile/);
 });
 
-test("buoni gialli: permesso speciale, mai nell'area clienti, non convalidabili da chi non ha il permesso", async () => {
-  const { g, opId, gialId } = await setup();
-  g.logout(); await g.login(opId, "5678");
-  await rejects(g.issueYellow({ punti: 100, motivo: "x" }), /permesso/);
-  g.logout(); await g.login(gialId, "1111");
-  const id = await g.issueYellow({ punti: 2000, motivo: "premio staff" });
-  const y = g.data.vouchers.find((v) => v.id === id); assert.match(y.codice, /^NY-/); assert.equal(y.kind, "giallo");
-  const c = await g.addCustomer({ nome: "Anna" });
-  assert.equal(g.customerVouchers(c).length, 0);
-  g.data.vouchers.find((v) => v.id === id).customerId = c; // anche se per errore fosse legato
-  assert.equal(g.customerVouchers(c).length, 0);
-  g.logout(); await g.login(opId, "5678"); await rejects(g.redeemVoucher(y.codice), /uso interno/);
-  g.logout(); await g.login(gialId, "1111"); await g.redeemVoucher(y.codice);
-});
-
 test("ogni operazione è nello storico con data, utente e motivo", async () => {
   const { g } = await setup();
   const r = await g.addRiquadro({ punti: 1000, nota: "sera di sabato" });
@@ -198,4 +182,19 @@ test("le fish gialle NON finiscono nel buono del cliente", async () => {
   const v = g.data.vouchers.find((x) => x.id === id);
   assert.ok(!JSON.stringify(v).toLowerCase().includes("fish"));
   assert.equal(v.punti, 2550); // le fish non si sommano ai punti
+});
+
+test("scansione QR: mostra punti e buoni omaggio, senza cambiare nulla; codice falso = null", async () => {
+  const { g, opId } = await setup();
+  const c = await g.addCustomer({ nome: "Marco" });
+  const r = await g.addRiquadro({ customerId: c, punti: 24000, fish: 18 }); const id = await g.issueVoucher(r);
+  const cod = g.data.vouchers.find((v) => v.id === id).codice;
+  g.logout(); await g.login(opId, "5678"); // anche un operatore
+  const before = JSON.stringify(g.data);
+  const x = g.lookupVoucher(cod.toLowerCase());
+  assert.equal(x.punti, 24000); assert.equal(x.omaggio, 18); assert.equal(x.stato, "disponibile"); assert.equal(x.cliente, "Marco");
+  assert.equal(JSON.stringify(g.data), before);
+  assert.equal(g.lookupVoucher("ND-ZZZZ-ZZZZ"), null);
+  await g.redeemVoucher(cod); assert.equal(g.lookupVoucher(cod).stato, "utilizzato");
+  g.logout(); assert.throws(() => g.lookupVoucher(cod), /PIN/);
 });
