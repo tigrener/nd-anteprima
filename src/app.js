@@ -1,6 +1,7 @@
 import { Gestionale, AppError } from "./core.js";
 import { IdbDb } from "./db.js";
 import qrcode from "./vendor/qrcode.mjs";
+import { inLettere } from "./lettere.js";
 
 const g = new Gestionale(new IdbDb());
 const $app = document.getElementById("app");
@@ -103,7 +104,9 @@ function vBuono() {
   <div class="qrbox">${qrSvg(v.codice)}</div><p class="code">${esc(v.codice)}</p><p>${statusTag(v)}</p><p class="mut">Emesso: ${dt(v.emesso)}${v.scade ? " · Scade: " + dt(v.scade) : ""}${v.usato ? `<br>Utilizzato: ${dt(v.usato)} (${esc(v.usatoDa)})` : ""}${v.motivo ? `<br>${esc(v.motivo)}` : ""}</p>
   <div class="row" style="justify-content:center"><button class="btn pri" data-act="print">🖨️ Stampa / PDF</button>${v.stato === "disponibile" ? `<button class="btn ok" data-act="redeem" data-code="${esc(v.codice)}">✅ Convalida ora</button>` : ""}${canCancel ? `<button class="btn bad" data-act="cancelv" data-id="${v.id}">Annulla buono</button>` : ""}</div>
   <p class="mut" style="font-size:14px">Stampa termica diretta: la sceglieremo insieme alla stampante. Intanto si può stampare con la stampa normale o salvare in PDF.</p></div>
-  <div class="ticket"><h2>${esc(g.settings.nomeAttivita)}</h2><div>BUONO PREMIO</div><div class="v">${fmt(v.punti)} punti</div>${qrSvg(v.codice)}<div class="c">${esc(v.codice)}</div><small>Emesso ${dt(v.emesso)}${v.scade ? "<br>Scade " + dt(v.scade) : ""}<br>Valido una sola volta.</small></div>`;
+  <div class="ticket"><img class="tl" src="assets/logo-termica.png" alt=""><div class="tn">NIGHT AND DAY</div><div class="ts">di Berto e Riki Claudi</div><div class="tno">Nº ${String(v.numero || 0).padStart(6, "0")}</div>
+  <div class="v">${fmt(v.punti)}</div><div class="tp">PUNTI</div><div class="tw">${esc(inLettere(v.punti))}</div>${qrSvg(v.codice)}<div class="c">${esc(v.codice)}</div>
+  <small>Emesso ${dt(v.emesso)}${v.scade ? " · Scade " + dt(v.scade) : ""}<br>Valido una sola volta.${g.settings.testoBuono ? "<br>" + esc(g.settings.testoBuono) : ""}</small></div>`;
 }
 function vConvalida() {
   return `${top("Convalida buono")}<div class="card"><label>Codice del buono (es. ND-ABCD-EFGH)</label><input id="code" autocapitalize="characters" autocomplete="off" placeholder="ND-····-····" style="font-size:26px;text-transform:uppercase">
@@ -116,7 +119,7 @@ function vStorico() {
 }
 function vImpostazioni() {
   const s = g.settings;
-  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
+  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
   <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2><p class="mut">Salva una copia di tutti i dati. Fallo ogni sera: se l'iPad si rompe, i dati stanno nel file. ${lastBackupText()}</p><div class="row"><button class="btn pri" data-act="backup">💾 Salva backup adesso</button><button class="btn" data-act="restore">♻️ Ripristina da file</button></div><input type="file" id="rf" accept=".json" hidden></div>`;
 }

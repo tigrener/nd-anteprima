@@ -7,7 +7,8 @@ export const DEFAULT_SETTINGS = {
   nomeAttivita: "Night and Day Claudi",
   puntiPerEuro: 1000,
   scadenzaGiorni: 0, // 0 = i buoni non scadono
-  euroPerFish: 5, // INTERNO: una fish gialla = 5 euro spesi dal cliente
+  euroPerFish: 5, // INTERNO: un buono omaggio = 5 euro spesi dal cliente
+  testoBuono: "Richiedi i ticket per partecipare alle nostre lotterie gratuite del venerdì e sabato",
 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
 
@@ -140,7 +141,7 @@ export class Gestionale {
     if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
     await this.#tx((t) => {
       const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
-      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim() };
       t.put("settings", n);
       this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
     });
@@ -225,7 +226,7 @@ export class Gestionale {
       if (r.stato !== "aperto" || r.residuo <= 0) fail("Da questo riquadro non si può emettere un buono.");
       const s = t.get("settings", "main") || DEFAULT_SETTINGS, ts = this.now();
       const v = t.put("vouchers", {
-        id: uid("v"), codice: this.#newCode(t, "ND"), kind: "premio", punti: r.residuo, riquadroId: r.id, customerId: r.customerId,
+        id: uid("v"), numero: 1 + Math.max(0, ...t.all("vouchers").map((x) => x.numero || 0)), codice: this.#newCode(t, "ND"), kind: "premio", punti: r.residuo, riquadroId: r.id, customerId: r.customerId,
         stato: "disponibile", emesso: ts, scade: s.scadenzaGiorni > 0 ? ts + s.scadenzaGiorni * 86400000 : null, usato: null, usatoDa: null, motivo: "",
       });
       const punti = r.residuo; r.residuo = 0; r.stato = "convertito"; r.voucherId = v.id; t.put("riquadri", r);

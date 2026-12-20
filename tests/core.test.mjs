@@ -198,3 +198,16 @@ test("scansione QR: mostra punti e buoni omaggio, senza cambiare nulla; codice f
   await g.redeemVoucher(cod); assert.equal(g.lookupVoucher(cod).stato, "utilizzato");
   g.logout(); assert.throws(() => g.lookupVoucher(cod), /PIN/);
 });
+
+import { inLettere } from "../src/lettere.js";
+test("numeri in lettere", () => {
+  const c = { 0: "zero", 18: "diciotto", 21: "ventuno", 23: "ventitré", 108: "centotto", 123: "centoventitré", 1000: "mille", 2550: "duemilacinquecentocinquanta", 10000: "diecimila", 24000: "ventiquattromila", 124950: "centoventiquattromilanovecentocinquanta", 2000000: "duemilioni" };
+  for (const [n, w] of Object.entries(c)) assert.equal(inLettere(n), w);
+});
+
+test("i buoni hanno un numero progressivo", async () => {
+  const { g } = await setup();
+  const a = await g.addRiquadro({ punti: 10 }), b = await g.addRiquadro({ punti: 20 });
+  const i1 = await g.issueVoucher(a), i2 = await g.issueVoucher(b);
+  assert.deepEqual([i1, i2].map((i) => g.data.vouchers.find((v) => v.id === i).numero), [1, 2]);
+});
