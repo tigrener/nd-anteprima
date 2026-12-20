@@ -11,7 +11,7 @@ for (const n of nomi) {
     const m = t.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/); assert.ok(m, "manca l'intestazione"); assert.equal(m[1], n); assert.ok(m[2].length > 120, "descrizione troppo corta"); assert.match(m[2], /Usala (quando|ogni volta)/);
   });
   test(`skill ${n}: ogni file citato esiste`, () => {
-    const cit = new Set([...t.matchAll(/\b((?:scripts|tests|docs|src|backend)\/[A-Za-z0-9_.\/-]+\.(?:mjs|js|md|gs))\b/g)].map((x) => x[1]));
+    const cit = new Set([...t.matchAll(/\b((?:scripts|tests|docs|src|backend)/[A-Za-z0-9_./-]+\.(?:mjs|js|md|gs))\b/g)].map((x) => x[1]));
     assert.ok(cit.size > 0, "non cita nessun file"); for (const f of cit) assert.ok(fs.existsSync(path.join(ROOT, f)), `cita un file che non esiste: ${f}`);
   });
   test(`skill ${n}: non contiene segreti, email o valori inventati`, () => { assert.ok(!/@[a-z0-9-]+\.[a-z]{2,}/i.test(t.replace(/noreply@anthropic\.com/g, "")), "contiene un'email"); assert.ok(!/ghp_|AIza|BEGIN PRIVATE/.test(t)); });

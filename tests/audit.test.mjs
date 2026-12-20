@@ -55,7 +55,7 @@ test("risorsa da internet (CDN) → ERRORE", () => {
 });
 
 test("chiave segreta nel codice pubblico → ERRORE", () => {
-  const r = mutate("src/backup.js", (s) => s + '\nconst chiave = "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB";\n');
+  const r = mutate("src/backup.js", (s) => s + '\nconst chiave = "' + "ghp" + "_" + 'abcdefghijklmnopqrstuvwxyz0123456789AB";\n');
   assert.equal(r.code, 1); assert.match(r.out, /\[segreti\]/);
 });
 

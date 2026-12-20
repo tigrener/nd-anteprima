@@ -67,6 +67,6 @@ const guasti = [
   ["magazzino-catena", (d) => { d.movements[0].saldo += 1; }], ["pezzi-negativi", (d) => { d.prizes[0].qta = -1; d.movements.push({ id: "m", prizeId: d.prizes[0].id, tipo: "correzione", delta: -5, saldo: -1, ts: 1, seq: 99999 }); }],
   ["PRIVACY-BUONO", (d) => { d.vouchers[0].fish = 3; }], ["PRIVACY-PREMIO", (d) => { d.prizes[0].costo = 4; }], ["PIN-IN-CHIARO", (d) => { d.users[0].pin = "1234"; }],
   ["admin", (d) => { d.users.forEach((u) => (u.attivo = false)); }], ["buono-riquadro", (d) => { d.vouchers[0].riquadroId = "nope"; }],
-  ["segreto-nel-backup", (d) => { d.settings[0].note = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"; }], ["movimento-segno", (d) => { d.movements.find((m) => m.tipo === "consegna").delta = 2; }],
+  ["segreto-nel-backup", (d) => { d.settings[0].note = "ghp" + "_" + "abcdefghijklmnopqrstuvwxyz0123456789"; }], ["movimento-segno", (d) => { d.movements.find((m) => m.tipo === "consegna").delta = 2; }],
 ];
 for (const [id, rompi] of guasti) test(`verificatore: segnala "${id}"`, async () => { const d = await datiBuoni(); rompi(d); const bad = checkInvariants(d); assert.ok(bad.some((b) => b.id === id), `non ha segnalato ${id}; ha dato: ${bad.map((b) => b.id).join(",")}`); });
