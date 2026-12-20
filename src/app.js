@@ -78,7 +78,8 @@ function vRecovery() {
 function vSetup() {
   return `<h1>Benvenuto 👋</h1><div class="card"><p>Prima volta: crea l'<b>amministratore</b> (tu). Poi potrai aggiungere gli altri: ognuno sceglierà il suo PIN.</p>
   <form data-form="setup"><label>Il tuo nome</label><input name="nome" value="Riki" autocomplete="off"><label>Scegli un PIN (4-8 numeri)</label><input name="pin" type="password" inputmode="numeric" autocomplete="off"><label>Ripeti il PIN</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off">
-  ${err()}<p><button class="btn pri" style="width:100%">Crea e inizia</button></p></form></div>`;
+  ${err()}<p><button class="btn pri" style="width:100%">Crea e inizia</button></p></form></div>
+  <p style="text-align:center"><button class="btn ghost" data-act="restore">♻️ Ho già un backup: ripristina</button></p>`;
 }
 function vLogin() {
   const users = g.data.users.filter((u) => u.attivo);
@@ -167,6 +168,7 @@ function vImpostazioni() {
    ${ab.status().cloudError ? `<div class="err">Ultimo errore: ${esc(ab.status().cloudError)}</div>` : ""}
    <form data-form="cloud"><label>Indirizzo del servizio (finisce con /exec)</label><input name="url" value="${esc(localStorage.getItem("nd_cloud_url") || "")}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"><label>Codice segreto (lo stesso messo nello script)</label><input name="token" type="password" value="${esc(localStorage.getItem("nd_cloud_token") || "")}" autocomplete="off">
    <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button><button type="button" class="btn ghost" data-act="gentoken">🎲 Genera un codice</button></div></form></div>
+  <div class="card" style="border:2px solid var(--bad)"><h2 style="color:var(--bad)">🧹 Azzera i dati di prova</h2><p class="mut">Cancella <b>tutto</b> (clienti, punti, premi, utenti) e riparte da zero. Prima ti scarica una copia di sicurezza. Usalo <b>solo</b> dopo le prove, prima di iniziare per davvero.</p><button class="btn bad" data-act="resetall">Azzera tutto…</button></div>
   <div class="card"><h2>🗂️ Copie automatiche sull'iPad</h2><p class="mut">Una ogni 10 minuti circa quando cambia qualcosa (ultime 30). Servono per tornare indietro dopo un errore, ma <b>non</b> proteggono se l'iPad si rompe.</p>
    <table>${S.snaps.slice(0, 6).map((x) => `<tr><td>${dt(x.ts)}</td><td>${x.kb} KB</td><td style="text-align:right"><button class="btn sm ghost" data-act="restoresnap" data-id="${x.id}">Ripristina</button></td></tr>`).join("") || `<tr><td class="mut">Ancora nessuna copia.</td></tr>`}</table></div>`;
 }
@@ -380,6 +382,12 @@ const ACT = {
   },
   cloudnow: async () => { toast("Salvo su Drive…"); const ok = await ab.cloudBackup({ force: true }); toast(ok ? "Salvato su Drive ☁️" : "Non riuscito: " + (ab.status().cloudError || "controlla internet"), !ok); render(); },
   gentoken: () => { const a = crypto.getRandomValues(new Uint8Array(18)); const t = [...a].map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""); const f = document.querySelector("form[data-form=cloud] [name=token]"); f.type = "text"; f.value = t; toast("Codice generato: copialo anche nello script di Google"); },
+  resetall: async () => {
+    const v = await ask("Azzerare TUTTO?", [{ name: "w", label: "Per confermare scrivi: AZZERA" }, { name: "pin", label: "Il tuo PIN", type: "password", mode: "numeric" }], "Azzera tutto", "Verranno cancellati clienti, punti, buoni, premi e utenti. Ti scarico prima una copia di sicurezza.");
+    if (!v) return; if (v.w.trim().toUpperCase() !== "AZZERA") return toast("Non hai scritto AZZERA", true);
+    try { const sic = await g.resetEverything(v.pin); await download("copia-sicurezza-prima-dell-azzeramento.json", sic); await ab.forgetAll(); localStorage.removeItem("nd_bozza_ok"); S.loginUser = null; S.recovery = null; S.view = "home"; S.sheet = null; toast("Tutto azzerato. Si riparte da zero."); render(); }
+    catch (e) { toast(e.message, true); }
+  },
   restoresnap: async (d) => {
     if (!(await confirmBox("Tornare a questa copia?", "I dati attuali verranno sostituiti. Prima ti scarico una copia di sicurezza di quelli di adesso.", "Ripristina"))) return;
     const json = await ab.getSnap(d.id); if (!json) return toast("Copia non trovata", true);
@@ -399,8 +407,9 @@ document.addEventListener("change", async (e) => {
   e.target.value = "";
   const txt = await file.text();
   if (!(await confirmBox("Ripristinare il backup?", "I dati attuali verranno sostituiti. Prima ti scarico una copia di sicurezza di quelli di adesso.", "Ripristina"))) return;
-  const sic = await run(() => g.importBackup(txt));
-  if (sic) { await download("copia-sicurezza-prima-del-ripristino.json", sic); toast("Backup ripristinato. Rientra con il PIN."); S.loginUser = null; go("home"); }
+  const wasEmpty = g.needsSetup; // archivio vuoto: non c'è niente da salvare prima di ripristinare
+  const sic = await run(() => (wasEmpty ? g.restoreOnSetup(txt) : g.importBackup(txt)));
+  if (sic) { if (!wasEmpty) await download("copia-sicurezza-prima-del-ripristino.json", sic); toast("Backup ripristinato. Rientra con il PIN."); S.loginUser = null; go("home"); }
 });
 document.addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));

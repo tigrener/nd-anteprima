@@ -469,16 +469,26 @@ export class Gestionale {
     return JSON.stringify({ app: "nd-gestionale", versione: 1, creato: this.now(), dati: Object.fromEntries(STORES.map((s) => [s, this.data[s]])) });
   }
   /** ripristino: PRIMA ritorna una copia di sicurezza dei dati attuali (da salvare), poi sostituisce */
-  async importBackup(json) {
-    this.#need("admin");
+  async importBackup(json) { this.#need("admin"); return this.#restore(json); }
+  /** al primo avvio (archivio vuoto, nessun utente) si può ripartire direttamente da un backup: cambio iPad o dopo un azzeramento */
+  async restoreOnSetup(json) { if (!this.needsSetup) fail("Il ripristino senza PIN è possibile solo su un archivio vuoto."); return this.#restore(json); }
+  async #restore(json) {
     let b; try { b = JSON.parse(json); } catch { fail("Il file di backup non è valido."); }
     if (b?.app !== "nd-gestionale" || !b.dati) fail("Questo non è un backup di Night and Day Claudi.");
     for (const s of STORES) if (!Array.isArray(b.dati[s])) { if (["prizes", "movements"].includes(s)) b.dati[s] = []; else fail(`Backup incompleto (manca ${s}).`); } // i backup vecchi non hanno il catalogo
     if (!b.dati.users.some((u) => u.ruolo === "admin" && u.attivo)) fail("Backup senza amministratore attivo.");
-    const sicurezza = this.exportBackup();
+    const sicurezza = this.#dump();
     await this.db.replaceAll(b.dati);
     this.data = structuredClone(b.dati); this.user = null;
     this.seq = Math.max(0, ...this.data.ledger.map((e) => e.seq || 0), ...this.data.movements.map((e) => e.seq || 0));
+    return sicurezza;
+  }
+  /** AZZERA TUTTO (per ripartire dopo le prove): solo admin, richiede di nuovo il PIN, ritorna la copia di sicurezza da salvare */
+  async resetEverything(pin) {
+    this.#need("admin");
+    if ((await hashPin(String(pin), this.user.salt)) !== this.user.pinHash) fail("PIN non corretto.");
+    const sicurezza = this.#dump(), empty = Object.fromEntries(STORES.map((x) => [x, []]));
+    await this.db.replaceAll(empty); this.data = structuredClone(empty); this.user = null; this.seq = 0;
     return sicurezza;
   }
 }

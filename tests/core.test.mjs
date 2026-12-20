@@ -350,3 +350,24 @@ test("importazione con foto: accetta solo immagini valide; backup e ripristino c
   assert.equal(r.creati, 1); assert.equal(r.errori.length, 1);
   const bk = g.exportBackup(); await g.importBackup(bk); assert.equal(g.data.prizes[0].foto, foto); assert.equal(g.data.prizes[0].bozza, true);
 });
+
+// ---------- azzeramento e ripristino a archivio vuoto ----------
+test("azzera tutto: solo admin, chiede di nuovo il PIN, ritorna una copia che si può ripristinare a archivio vuoto", async () => {
+  const { g, opId } = await setup(); await g.addRiquadro({ punti: 1234 }); await g.addPrize({ nome: "P", punti: 10, qta: 2 });
+  g.logout(); await g.login(opId, "5678"); await rejects(g.resetEverything("5678"), /permesso/);
+  g.logout(); await g.login(g.data.users[0].id, "1234");
+  await rejects(g.resetEverything("0000"), /PIN non corretto/); assert.equal(g.data.riquadri.length, 1);
+  const sic = await g.resetEverything("1234");
+  assert.equal(g.needsSetup, true); assert.ok(["users", "riquadri", "prizes", "movements", "ledger", "vouchers"].every((k) => g.data[k].length === 0)); assert.equal(g.user, null);
+  await rejects(g.importBackup(sic), /PIN/); // senza admin non si usa importBackup…
+  await g.restoreOnSetup(sic); assert.equal(g.data.riquadri[0].iniziale, 1234); assert.equal(g.data.prizes.length, 1);
+  await g.login(g.data.users[0].id, "1234"); // …e il PIN di prima funziona di nuovo
+  await rejects(g.restoreOnSetup(sic), /solo su un archivio vuoto/); // non si può usare per scavalcare il PIN su archivio pieno
+  assert.equal((await g.addRiquadro({ punti: 5 })) !== undefined, true);
+});
+
+test("dopo l'azzeramento si può creare un nuovo amministratore da zero", async () => {
+  const { g } = await setup(); await g.resetEverything("1234");
+  const code = await g.createFirstAdmin("Nuovo", "4444"); assert.match(code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/); await g.login(g.data.users[0].id, "4444");
+  assert.equal(g.data.riquadri.length, 0); await g.addRiquadro({ punti: 1 }); assert.equal(g.history().length, 1);
+});

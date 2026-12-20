@@ -10,6 +10,7 @@ export class MemSnapStore {
   async list() { return [...this.m.values()].sort((a, b) => b.ts - a.ts).map(({ json, ...r }) => ({ ...r, kb: Math.round(json.length / 1024) })); }
   async get(id) { return structuredClone(this.m.get(id) || null); }
   async remove(id) { this.m.delete(id); }
+  async clear() { this.m.clear(); }
 }
 /** copie automatiche in un archivio SEPARATO da quello dei dati (se uno si rovina, l'altro resta) */
 export class IdbSnapStore {
@@ -23,6 +24,7 @@ export class IdbSnapStore {
   async list() { const all = await this.#req("readonly", (s) => s.getAll()); return all.sort((a, b) => b.ts - a.ts).map(({ json, ...r }) => ({ ...r, kb: Math.round(json.length / 1024) })); }
   async get(id) { return (await this.#req("readonly", (s) => s.get(id))) || null; }
   async remove(id) { await this.#req("readwrite", (s) => s.delete(id)); }
+  async clear() { await this.#req("readwrite", (s) => s.clear()); }
 }
 
 export class AutoBackup {
@@ -82,6 +84,8 @@ export class AutoBackup {
     this.running = (async () => { try { const a = await this.snapshot(opts); const b = await this.cloudBackup(opts); return { local: a, cloud: b }; } finally { this.running = null; } })();
     return this.running;
   }
+  /** dopo un azzeramento: via le copie e i segni di "già salvato" (l'indirizzo e il codice di Drive restano) */
+  async forgetAll() { await this.snaps.clear(); for (const k of [K.file, K.cloud, K.cloudErr, K.snap, K.dLocal, K.dCloud]) this.ls.removeItem(k); }
   listSnaps() { return this.snaps.list(); }
   async getSnap(id) { return (await this.snaps.get(id))?.json ?? null; }
 }

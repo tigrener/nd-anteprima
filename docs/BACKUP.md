@@ -44,7 +44,7 @@ chiamata **"ND Gestionale - Backup"** (ne tiene le ultime 60).
 - Prima di ripristinare, l'app scarica una copia di sicurezza dei dati di adesso.
 
 ## Se cambi iPad
-Installa l'app sul nuovo iPad, crea l'amministratore, poi *Ripristina da file* con l'ultimo backup del Drive.
+Installa l'app sul nuovo iPad e, nella schermata di benvenuto, tocca **♻️ Ho già un backup: ripristina** e scegli l'ultimo file del Drive. Poi entri con il PIN di prima (non serve creare un nuovo amministratore).
 
 ## Cose da sapere (onestà)
 - Il backup contiene nomi e telefoni dei clienti: sta nel **tuo** Drive privato. Non condividere la cartella.

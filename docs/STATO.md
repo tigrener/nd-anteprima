@@ -22,8 +22,11 @@ Ultimo aggiornamento: 20/12/2026
 - Catalogo: importazione di un elenco scritto ("nome; punti; pezzi; categoria") e BOZZA dai video della giostra (37 premi riconosciuti, 32 con foto provvisoria da fotogramma, in data/bozza/). Senza punti né pezzi: premi "da completare" (non consegnabili, non fanno allarme scorte). Punti e quantità vanno inseriti dal proprietario.
 - Da confermare dai video (non importati): valigetta con un oggetto nero a forma di pistola, Girmi, macchina del ghiaccio, aspirapolvere Eureka.
 
+- Guida per la famiglia dentro l'app (❓ Guida). "Azzera i dati di prova" (solo admin, parola AZZERA + PIN, scarica prima una copia). "Ho già un backup: ripristina" dalla schermata di benvenuto (cambio iPad).
+- Idea da decidere: uso su più telefoni (iPhone/Android) con dati condivisi → richiede un archivio online condiviso (non c'è: oggi ogni dispositivo ha i suoi dati).
+
 ## Test
-- `node --test tests/core.test.mjs` (43 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs` · `tests/backup-e2e.mjs` · `tests/accessi.mjs` · `tests/azioni.mjs` · `tests/bozza.mjs`.
+- `node --test tests/core.test.mjs` (45 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs` · `tests/backup-e2e.mjs` · `tests/accessi.mjs` · `tests/azioni.mjs` · `tests/bozza.mjs` · `tests/azzera.mjs`.
 
 ## Da fare
 - Provare su iPad vero (fotocamera, installazione sulla Home, stampa).
