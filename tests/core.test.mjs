@@ -319,3 +319,34 @@ test("clienti: modifica da chiunque, archivio solo admin e solo senza punti aper
   await rejects(g.archiveCustomer(c), /punti aperti/); await g.adjustRiquadro(r, -100, "tutto"); await g.archiveCustomer(c);
   assert.equal(g.searchCustomers("rossi").length, 0); assert.equal(g.data.customers.length, 1);
 });
+
+// ---------- importazione premi ----------
+import { parsePrizeLines } from "../src/core.js";
+test("elenco scritto a mano: separatori, numeri con il punto, righe vuote e commenti, errori chiari", () => {
+  const { rows, errors } = parsePrizeLines("Peluche delfino; 10.000; 5; Peluche\n\n# commento\nBorraccia;3000\nCuffie\t20000\t2\nSolo nome\n;100\nBrutto; abc\nPoco; 10; -2");
+  assert.deepEqual(rows.map((r) => [r.nome, r.punti, r.qta, r.categoria]), [["Peluche delfino", 10000, 5, "Peluche"], ["Borraccia", 3000, 0, ""], ["Cuffie", 20000, 2, ""], ["Solo nome", 0, 0, ""]]);
+  assert.deepEqual(errors.map((e) => e.riga), [7, 8, 9]);
+});
+
+test("importazione: senza punti = bozza da completare (non consegnabile, non fa allarme scorte), duplicati saltati, solo admin", async () => {
+  const { g, opId } = await setup();
+  const r = await g.importPrizes([{ nome: "Cassa A", punti: 5000, qta: 4 }, { nome: "Cassa B" }, { nome: "cassa a" }, { nome: "" }, { nome: "X", punti: -1 }]);
+  assert.equal(r.creati, 2); assert.deepEqual(r.saltati, ["cassa a"]); assert.equal(r.errori.length, 2);
+  const a = g.data.prizes.find((p) => p.nome === "Cassa A"), b = g.data.prizes.find((p) => p.nome === "Cassa B");
+  assert.equal(a.bozza, false); assert.equal(a.qta, 4); assert.equal(b.bozza, true); assert.equal(b.punti, 0);
+  assert.equal(g.data.movements.length, 1); assert.deepEqual(g.lowStock(), []); assert.equal(g.stockState(b), "bozza");
+  assert.deepEqual(g.listPrizes({ stato: "completare" }).map((p) => p.nome), ["Cassa B"]); assert.deepEqual(g.listPrizes({ band: "b1" }).map((p) => p.nome), ["Cassa A"]);
+  assert.deepEqual(g.listPrizes({ stato: "esauriti" }), []);
+  await rejects(g.deliverPrize(b.id), /Mancano i punti/);
+  await g.editPrize(b.id, { punti: 8000 }); assert.equal(g.data.prizes.find((p) => p.id === b.id).bozza, false);
+  await g.stockIn(b.id, 3, "Quantità iniziale"); assert.equal(await g.deliverPrize(b.id), 2);
+  assert.equal((await g.importPrizes([{ nome: "Cassa B" }])).creati, 0);
+  g.logout(); await g.login(opId, "5678"); await rejects(g.importPrizes([{ nome: "Z" }]), /permesso/);
+});
+
+test("importazione con foto: accetta solo immagini valide; backup e ripristino conservano le bozze", async () => {
+  const { g } = await setup(); const foto = "data:image/jpeg;base64," + "A".repeat(50);
+  const r = await g.importPrizes([{ nome: "Con foto", foto }, { nome: "Foto falsa", foto: "http://x/y.jpg" }]);
+  assert.equal(r.creati, 1); assert.equal(r.errori.length, 1);
+  const bk = g.exportBackup(); await g.importBackup(bk); assert.equal(g.data.prizes[0].foto, foto); assert.equal(g.data.prizes[0].bozza, true);
+});

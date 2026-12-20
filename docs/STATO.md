@@ -19,8 +19,11 @@ Ultimo aggiornamento: 20/12/2026
 - Pubblicazione: GitHub Pages da questo repository (workflow in .github), indirizzo https://tigrener.github.io/nd-gestionale/ — si aggiorna da solo a ogni push.
 - Difetti trovati e corretti dalle prove: azioni senza risultato che non aggiornavano lo schermo; file di backup scelto che andava perso se la pagina si ricaricava.
 
+- Catalogo: importazione di un elenco scritto ("nome; punti; pezzi; categoria") e BOZZA dai video della giostra (37 premi riconosciuti, 32 con foto provvisoria da fotogramma, in data/bozza/). Senza punti né pezzi: premi "da completare" (non consegnabili, non fanno allarme scorte). Punti e quantità vanno inseriti dal proprietario.
+- Da confermare dai video (non importati): valigetta con un oggetto nero a forma di pistola, Girmi, macchina del ghiaccio, aspirapolvere Eureka.
+
 ## Test
-- `node --test tests/core.test.mjs` (40 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs` · `tests/backup-e2e.mjs` · `tests/accessi.mjs` · `tests/azioni.mjs`.
+- `node --test tests/core.test.mjs` (43 test) · con server su :8765: `node tests/e2e.mjs` e `node tests/scan.mjs` · `node tests/catalogo.mjs` · `tests/backup-e2e.mjs` · `tests/accessi.mjs` · `tests/azioni.mjs` · `tests/bozza.mjs`.
 
 ## Da fare
 - Provare su iPad vero (fotocamera, installazione sulla Home, stampa).

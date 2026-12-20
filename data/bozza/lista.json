@@ -1,0 +1,265 @@
+{
+ "origine": "video della giostra del 20/12/2026",
+ "nota": "Nessun punto e nessuna quantità: vanno inseriti dal proprietario.",
+ "premi": [
+  {
+   "id": "kimiso",
+   "nome": "Cassa karaoke Kimiso con microfono",
+   "categoria": "Audio",
+   "foto": "kimiso.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "drone",
+   "nome": "Drone",
+   "categoria": "Tecnologia",
+   "foto": "drone.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "deluxe",
+   "nome": "Diffusore aromi a casetta in ceramica Deluxe",
+   "categoria": "Casa",
+   "foto": "deluxe.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "delonghi",
+   "nome": "Macchina del caffè De'Longhi Active Line",
+   "categoria": "Cucina",
+   "foto": "delonghi.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "beldray",
+   "nome": "Vaporizzatore per tessuti Beldray 1700 W",
+   "categoria": "Casa",
+   "foto": "beldray.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "lampada-unghie",
+   "nome": "Lampada UV/LED per unghie",
+   "categoria": "Bellezza",
+   "foto": "lampada-unghie.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "slow-cooker",
+   "nome": "Slow cooker Russell Hobbs",
+   "categoria": "Cucina",
+   "foto": "slow-cooker.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "barra-luce",
+   "nome": "Barra luminosa 360° multicolore",
+   "categoria": "Tecnologia",
+   "foto": "barra-luce.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "boombox",
+   "nome": "Boombox speaker 30W",
+   "categoria": "Audio",
+   "foto": null,
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi. Manca la foto."
+  },
+  {
+   "id": "baofeng",
+   "nome": "Ricetrasmittente Baofeng",
+   "categoria": "Tecnologia",
+   "foto": "baofeng.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "caricatore-200w",
+   "nome": "Caricatore multiporta 200 W",
+   "categoria": "Tecnologia",
+   "foto": "caricatore-200w.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "cuffie-gaming",
+   "nome": "Cuffie gaming con microfono Bestek",
+   "categoria": "Audio",
+   "foto": "cuffie-gaming.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "action-cam",
+   "nome": "Action cam sportiva",
+   "categoria": "Tecnologia",
+   "foto": null,
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi. Manca la foto."
+  },
+  {
+   "id": "casse-colorate",
+   "nome": "Casse bluetooth portatili colorate",
+   "categoria": "Audio",
+   "foto": "casse-colorate.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "petra",
+   "nome": "Macchina del caffè Petra",
+   "categoria": "Cucina",
+   "foto": null,
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi. Manca la foto."
+  },
+  {
+   "id": "tefal",
+   "nome": "Frullatore Tefal Blendforce",
+   "categoria": "Cucina",
+   "foto": "tefal.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "tostapane",
+   "nome": "Tostapane digitale",
+   "categoria": "Cucina",
+   "foto": null,
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi. Manca la foto."
+  },
+  {
+   "id": "cioccolato",
+   "nome": "Fontana di cioccolato",
+   "categoria": "Cucina",
+   "foto": "cioccolato.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "zucchero-filato",
+   "nome": "Macchina per zucchero filato",
+   "categoria": "Cucina",
+   "foto": "zucchero-filato.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "spazzola-aria",
+   "nome": "Spazzola ad aria calda per capelli",
+   "categoria": "Bellezza",
+   "foto": "spazzola-aria.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "piastra",
+   "nome": "Piastra elettrica per capelli",
+   "categoria": "Bellezza",
+   "foto": "piastra.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "arricciacapelli",
+   "nome": "Ferro arricciacapelli elettrico Bestek",
+   "categoria": "Bellezza",
+   "foto": "arricciacapelli.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "styler",
+   "nome": "Styler capelli multifunzione in valigetta",
+   "categoria": "Bellezza",
+   "foto": "styler.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "fresa-unghie",
+   "nome": "Fresa per unghie",
+   "categoria": "Bellezza",
+   "foto": "fresa-unghie.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "splash",
+   "nome": "Cassa bluetooth impermeabile 30W",
+   "categoria": "Audio",
+   "foto": "splash.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "outdoor",
+   "nome": "Outdoor wireless speaker",
+   "categoria": "Audio",
+   "foto": "outdoor.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "cassa-sub",
+   "nome": "Cassa bluetooth portatile con subwoofer",
+   "categoria": "Audio",
+   "foto": "cassa-sub.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "noir-dore",
+   "nome": "Profumo Noir Doré",
+   "categoria": "Bellezza",
+   "foto": "noir-dore.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "cassa-mimetica",
+   "nome": "Cassa bluetooth mimetica",
+   "categoria": "Audio",
+   "foto": "cassa-mimetica.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "compressore",
+   "nome": "Compressore con avviatore d'emergenza per auto",
+   "categoria": "Auto",
+   "foto": "compressore.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "bellissima",
+   "nome": "Piastre per capelli Bellissima",
+   "categoria": "Bellezza",
+   "foto": "bellissima.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "scheda-v8",
+   "nome": "Scheda audio live V8",
+   "categoria": "Audio",
+   "foto": "scheda-v8.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "mic-bestek",
+   "nome": "Microfono karaoke bluetooth Bestek",
+   "categoria": "Audio",
+   "foto": "mic-bestek.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "lampada-rgb",
+   "nome": "Lampada RGB con casse e sveglia",
+   "categoria": "Casa",
+   "foto": "lampada-rgb.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "occhiali",
+   "nome": "Occhiali da sole",
+   "categoria": "Moda",
+   "foto": "occhiali.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "cassa-bestek",
+   "nome": "Cassa bluetooth portatile Bestek",
+   "categoria": "Audio",
+   "foto": "cassa-bestek.jpg",
+   "descrizione": "Bozza dal video della giostra: controlla il nome, inserisci punti e pezzi e rifai la foto."
+  },
+  {
+   "id": "pocket",
+   "nome": "Videocamera tascabile Pocket",
+   "categoria": "Tecnologia",
+   "foto": null,
+   "descrizione": "Bozza dal video della giostra: manca la foto, inserisci punti e pezzi."
+  }
+ ]
+}

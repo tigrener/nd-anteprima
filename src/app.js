@@ -1,4 +1,4 @@
-import { Gestionale, AppError, BANDS } from "./core.js";
+import { Gestionale, AppError, BANDS, parsePrizeLines } from "./core.js";
 import { IdbDb } from "./db.js";
 import { AutoBackup, IdbSnapStore } from "./backup.js";
 import qrcode from "./vendor/qrcode.mjs";
@@ -47,7 +47,7 @@ function ask(title, fields, ok = "Conferma", note = "") {
     let foto = "";
     const m = document.createElement("div"); m.className = "modal";
     const fld = (f) => f.type === "select" ? `<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`
-      : f.type === "textarea" ? `<textarea name="${f.name}" rows="3">${esc(f.value ?? "")}</textarea>`
+      : f.type === "textarea" ? `<textarea name="${f.name}" rows="${f.rows || 3}">${esc(f.value ?? "")}</textarea>`
       : f.type === "photo" ? `<input type="file" accept="image/*" data-photo>${f.value ? `<img class="ph" src="${f.value}" alt="">` : `<img class="ph" hidden alt="">`}`
       : `<input name="${f.name}" type="${f.type || "text"}" ${f.mode ? `inputmode="${f.mode}"` : ""} value="${esc(f.value ?? "")}" autocomplete="off">`;
     m.innerHTML = `<div><h2>${esc(title)}</h2>${note ? `<p class="mut">${esc(note)}</p>` : ""}${fields.map((f) => `<label>${esc(f.label)}</label>${fld(f)}`).join("")}
@@ -149,7 +149,7 @@ function vConvalida() {
   return `${top("Convalida buono")}<div class="card"><label>Codice del buono (es. ND-ABCD-EFGH)</label><input id="code" autocapitalize="characters" autocomplete="off" placeholder="ND-····-····" style="font-size:26px;text-transform:uppercase">
   <p><button class="btn ok" style="width:100%" data-act="redeem" data-code="#">Controlla e convalida</button></p>${S.p.res ? `<div class="${S.p.res.ok ? "card sub" : "err"}">${S.p.res.html}</div>` : ""}</div>`;
 }
-const TIPI = { accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", pin_recuperato: "PIN recuperato", pin_scelto: "PIN scelto", cliente_modificato: "Cliente modificato", cliente_archiviato: "Cliente archiviato", fish_corrette: "Buoni omaggio corretti" };
+const TIPI = { accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", premi_importati: "Premi importati", pin_recuperato: "PIN recuperato", pin_scelto: "PIN scelto", cliente_modificato: "Cliente modificato", cliente_archiviato: "Cliente archiviato", fish_corrette: "Buoni omaggio corretti" };
 function vStorico() {
   const es = g.history({ riquadroId: S.p.rid, limit: 300 });
   return `${top(S.p.rid ? "Storico del riquadro" : "Storico operazioni", S.p.rid ? "clienti" : "home")}<div class="card"><table><tr><th>Quando</th><th>Cosa</th><th>Punti</th><th>Chi</th><th>Dettagli</th></tr>${es.map((e) => `<tr><td>${dt(e.ts)}</td><td>${esc(TIPI[e.type] || e.type)}</td><td>${e.delta ? (e.delta > 0 ? "+" : "") + fmt(e.delta) : ""}</td><td>${esc(e.userName)}</td><td>${esc(e.note || "")}</td></tr>`).join("") || `<tr><td colspan=5 class="mut">Ancora niente.</td></tr>`}</table></div>`;
@@ -210,16 +210,17 @@ function onScan(code) {
 }
 
 const CHIP = (on, act, attrs, label) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" ${attrs}>${label}</button>`;
-const stockTxt = (p) => (g.stockState(p) === "esaurito" ? "Esaurito" : g.stockState(p) === "bassa" ? `Ultimi ${p.qta}` : `${p.qta} disponibili`);
+const stockTxt = (p) => (g.stockState(p) === "bozza" ? "📝 Punti da inserire" : g.stockState(p) === "esaurito" ? "Esaurito" : g.stockState(p) === "bassa" ? `Ultimi ${p.qta}` : `${p.qta} disponibili`);
 function vCatalogo() {
   const c = S.cat, isA = g.user.ruolo === "admin", list = g.listPrizes(c), dv = S.deliver ? g.data.vouchers.find((v) => v.id === S.deliver) : null;
   const tot = S.dlist.reduce((n, x) => n + x.punti, 0);
   return `${top(dv ? "Scegli i premi" : "Catalogo premi", dv ? "scan" : "home")}
   ${dv ? `<div class="card sub"><div class="row"><div>Buono <b>${esc(dv.codice)}</b> · <b class="gold">${fmt(dv.punti)} punti</b></div><span class="sp"></span><div class="${tot > dv.punti ? "bad" : ""}">Consegnati: <b>${fmt(tot)}</b> punti${tot > dv.punti ? " ⚠️ oltre il valore del buono" : ""}</div></div>${S.dlist.length ? `<div class="mut">${S.dlist.map((x) => esc(x.nome)).join(" · ")}</div>` : ""}</div>` : ""}
-  <div class="row"><input id="cq" placeholder="🔍 Cerca un premio…" value="${esc(c.q)}" style="flex:1" autocomplete="off">${isA ? `<button class="btn pri" data-act="newprize">➕ Nuovo premio</button>` : ""}</div>
+  <div class="row"><input id="cq" placeholder="🔍 Cerca un premio…" value="${esc(c.q)}" style="flex:1" autocomplete="off">${isA ? `<button class="btn" data-act="importtext">📥 Importa</button><button class="btn pri" data-act="newprize">➕ Nuovo premio</button>` : ""}</div>
+  ${isA && !localStorage.getItem("nd_bozza_ok") ? `<div class="card sub" style="margin:10px 0"><div class="row"><div>📹 Ho preparato una <b>bozza del catalogo dai video della giostra</b>: circa 37 premi con foto provvisorie, <b>senza punti né pezzi</b> (li metti tu).</div><span class="sp"></span><button class="btn ok" data-act="importdraft">Carica la bozza</button></div></div>` : ""}
   <div class="chips">${BANDS.map((b) => CHIP(c.band === b[0], "catfilter", `data-k="band" data-v="${b[0]}"`, b[1])).join("")}</div>
-  <div class="chips">${CHIP(c.stato === "tutti", "catfilter", 'data-k="stato" data-v="tutti"', "Tutti")}${CHIP(c.stato === "disponibili", "catfilter", 'data-k="stato" data-v="disponibili"', "✅ Disponibili")}${CHIP(c.stato === "bassa", "catfilter", 'data-k="stato" data-v="bassa"', "⚠️ Ultimi pezzi")}${CHIP(c.stato === "esauriti", "catfilter", 'data-k="stato" data-v="esauriti"', "⛔ Esauriti")}${isA ? CHIP(c.archived, "catarch", "", "🗄️ Archiviati") : ""}</div>
-  <div class="pgrid">${list.map((p) => `<button class="pz ${g.stockState(p)}" data-act="openprize" data-id="${p.id}"><div class="pimg">${p.foto ? `<img src="${p.foto}" alt="" loading="lazy">` : `<div class="noimg">🎁</div>`}${g.stockState(p) === "esaurito" ? `<div class="sold">ESAURITO</div>` : ""}</div><div class="pn">${esc(p.nome)}</div><div class="pp">${fmt(p.punti)} <small>punti</small></div><div class="ps">${stockTxt(p)}</div></button>`).join("")}</div>
+  <div class="chips">${CHIP(c.stato === "tutti", "catfilter", 'data-k="stato" data-v="tutti"', "Tutti")}${CHIP(c.stato === "disponibili", "catfilter", 'data-k="stato" data-v="disponibili"', "✅ Disponibili")}${CHIP(c.stato === "bassa", "catfilter", 'data-k="stato" data-v="bassa"', "⚠️ Ultimi pezzi")}${CHIP(c.stato === "esauriti", "catfilter", 'data-k="stato" data-v="esauriti"', "⛔ Esauriti")}${g.data.prizes.some((p) => p.bozza && !p.archiviato) ? CHIP(c.stato === "completare", "catfilter", 'data-k="stato" data-v="completare"', `📝 Da completare (${g.data.prizes.filter((p) => p.bozza && !p.archiviato).length})`) : ""}${isA ? CHIP(c.archived, "catarch", "", "🗄️ Archiviati") : ""}</div>
+  <div class="pgrid">${list.map((p) => `<button class="pz ${g.stockState(p)}" data-act="openprize" data-id="${p.id}"><div class="pimg">${p.foto ? `<img src="${p.foto}" alt="" loading="lazy">` : `<div class="noimg">🎁</div>`}${g.stockState(p) === "esaurito" ? `<div class="sold">ESAURITO</div>` : ""}</div><div class="pn">${esc(p.nome)}</div><div class="pp">${p.bozza ? "—" : fmt(p.punti)} <small>punti</small></div><div class="ps">${stockTxt(p)}</div></button>`).join("")}</div>
   ${list.length ? "" : `<p class="mut" style="text-align:center;margin-top:30px">${g.data.prizes.length ? "Nessun premio con questi filtri." : "Il catalogo è vuoto." + (isA ? " Premi “➕ Nuovo premio” per aggiungere il primo." : "")}</p>`}`;
 }
 function sheetHtml() {
@@ -227,11 +228,11 @@ function sheetHtml() {
   const isA = g.user.ruolo === "admin", st = g.stockState(p), mv = g.movementsHistory({ prizeId: p.id, limit: 8 });
   return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet">✕</button>
    <div class="shimg">${p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">🎁</div>`}</div>
-   <h2 style="margin:8px 0 0">${esc(p.nome)}</h2><div class="pts">${fmt(p.punti)} punti</div>
-   <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" ? "y" : "ok"}" style="font-size:18px">${st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
+   <h2 style="margin:8px 0 0">${esc(p.nome)}</h2><div class="pts">${p.bozza ? "punti da inserire" : fmt(p.punti) + " punti"}</div>
+   <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" || st === "bozza" ? "y" : "ok"}" style="font-size:18px">${st === "bozza" ? "📝 Da completare" : st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
    ${p.descrizione ? `<p>${esc(p.descrizione)}</p>` : ""}
-   <div class="row">${!p.archiviato && p.qta > 0 ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="deliver" data-id="${p.id}">🎁 Consegna 1</button>` : ""}</div>
-   ${isA ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="editprize" data-id="${p.id}">✏️ Modifica</button><button class="btn" data-act="stockin" data-id="${p.id}">➕ Carico</button><button class="btn" data-act="stockout" data-id="${p.id}">➖ Scarico</button><button class="btn" data-act="stockret" data-id="${p.id}">↩️ Reso</button><button class="btn" data-act="stockfix" data-id="${p.id}">🔧 Correggi quantità</button><button class="btn ghost" data-act="archprize" data-id="${p.id}">${p.archiviato ? "♻️ Ripristina" : "🗄️ Archivia"}</button></div>` : ""}
+   <div class="row">${!p.archiviato && !p.bozza && p.qta > 0 ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="deliver" data-id="${p.id}">🎁 Consegna 1</button>` : ""}</div>
+   ${isA ? `<div class="row" style="margin-top:10px"><button class="btn ${p.bozza ? "pri" : ""}" data-act="editprize" data-id="${p.id}">${p.bozza ? "📝 Completa la scheda" : "✏️ Modifica"}</button><button class="btn" data-act="stockin" data-id="${p.id}">➕ Carico</button><button class="btn" data-act="stockout" data-id="${p.id}">➖ Scarico</button><button class="btn" data-act="stockret" data-id="${p.id}">↩️ Reso</button><button class="btn" data-act="stockfix" data-id="${p.id}">🔧 Correggi quantità</button><button class="btn ghost" data-act="archprize" data-id="${p.id}">${p.archiviato ? "♻️ Ripristina" : "🗄️ Archivia"}</button></div>` : ""}
    <h3 style="margin-top:16px">Ultimi movimenti</h3><table>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>→ ${m.saldo}</td><td>${esc(m.userName)}</td></tr>`).join("") || `<tr><td class="mut">Nessun movimento</td></tr>`}</table></div></div>`;
 }
 const MOV = { carico: "Carico", scarico: "Scarico", reso: "Reso", correzione: "Correzione", consegna: "Consegna" };
@@ -270,7 +271,7 @@ async function download(name, text) {
   const blob = new Blob([text], { type: "application/json" }); const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const PRIZE_FIELDS = (p) => [{ name: "nome", label: "Nome del premio", value: p?.nome }, { name: "punti", label: "Punti necessari", type: "number", mode: "numeric", value: p?.punti }, ...(p ? [] : [{ name: "qta", label: "Quanti pezzi hai adesso", type: "number", mode: "numeric", value: "0" }]), { name: "minimo", label: "Avvisami quando ne restano (o meno)", type: "number", mode: "numeric", value: p?.minimo ?? 2 }, { name: "categoria", label: "Categoria (facoltativa)", value: p?.categoria }, { name: "descrizione", label: "Descrizione (facoltativa)", type: "textarea", value: p?.descrizione }, { name: "foto", label: p?.foto ? "Foto (scegline un'altra per cambiarla)" : "Foto (scatta o scegli)", type: "photo", value: p?.foto }];
+const PRIZE_FIELDS = (p) => [{ name: "nome", label: "Nome del premio", value: p?.nome }, { name: "punti", label: "Punti necessari", type: "number", mode: "numeric", value: p?.punti || "" }, ...(p && !(p.bozza && p.qta === 0) ? [] : [{ name: "qta", label: "Quanti pezzi hai adesso", type: "number", mode: "numeric", value: "0" }]), { name: "minimo", label: "Avvisami quando ne restano (o meno)", type: "number", mode: "numeric", value: p?.minimo ?? 2 }, { name: "categoria", label: "Categoria (facoltativa)", value: p?.categoria }, { name: "descrizione", label: "Descrizione (facoltativa)", type: "textarea", value: p?.descrizione }, { name: "foto", label: p?.foto ? "Foto (scegline un'altra per cambiarla)" : "Foto (scatta o scegli)", type: "photo", value: p?.foto }];
 const ACT = {
   logout: () => { g.logout(); S.pin = ""; S.loginUser = null; go("home"); },
   pickuser: async (d) => {
@@ -303,13 +304,33 @@ const ACT = {
   sottrai: async (d) => { const v = await ask("Sottrai punti", [{ name: "punti", label: "Quanti punti togliere", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo (es. peluche)" }], "Sottrai"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, -Math.abs(Number(v.punti)), v.motivo)) !== undefined) { toast("Punti sottratti"); render(); } },
   correggi: async (d) => { const v = await ask("Correzione manuale", [{ name: "punti", label: "Punti da aggiungere (+) o togliere (−)", type: "number" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, Number(v.punti), v.motivo, "correzione")) !== undefined) { toast("Correzione registrata"); render(); } },
   setfish: async (d) => { const v = await ask("Correggi buoni omaggio", [{ name: "fish", label: "Numero giusto di buoni omaggio", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if ((await run(() => g.setFish(d.id, v.fish, v.motivo))) !== undefined) { toast("Buoni omaggio corretti"); render(); } },
+  importtext: async () => {
+    const v = await ask("Importa un elenco di premi", [{ name: "t", label: "Una riga per premio: nome; punti; pezzi; categoria  (punti e pezzi si possono lasciare vuoti)", type: "textarea", rows: 8, value: "" }], "Importa", "Esempio:  Peluche delfino; 10000; 5; Peluche   oppure solo:  Cuffie wired");
+    if (!v) return; const { rows, errors } = parsePrizeLines(v.t);
+    if (!rows.length) return toast(errors.length ? `Riga ${errors[0].riga}: ${errors[0].msg}` : "Non ho trovato nessun premio", true);
+    const r = await run(() => g.importPrizes(rows)); if (r === undefined) return;
+    await confirmBox("Importazione fatta", `${r.creati} premi aggiunti${r.saltati.length ? `, ${r.saltati.length} già presenti (saltati)` : ""}${errors.length ? `. Righe da correggere: ${errors.map((e) => `${e.riga} (${e.msg})`).join(", ")}` : ""}${r.creati && rows.some((x) => !x.punti) ? ". Quelli senza punti sono “da completare”." : "."}`, "OK"); render();
+  },
+  importdraft: async () => {
+    if (!(await confirmBox("Caricare la bozza dai video?", "Aggiunge circa 37 premi riconosciuti nei video, con foto provvisorie (dai fotogrammi). Senza punti né pezzi: li inserisci tu. I premi già presenti non vengono toccati.", "Carica la bozza"))) return;
+    toast("Carico la bozza…");
+    try {
+      const base = new URL("data/bozza/", location.href), j = await (await fetch(new URL("lista.json", base))).json(), rows = [];
+      for (const it of j.premi) {
+        let foto = null; if (it.foto) { const blob = await (await fetch(new URL(it.foto, base))).blob(); foto = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }); }
+        rows.push({ nome: it.nome, categoria: it.categoria, descrizione: it.descrizione, foto });
+      }
+      const r = await g.importPrizes(rows); localStorage.setItem("nd_bozza_ok", "1");
+      toast(`${r.creati} premi caricati${r.saltati.length ? `, ${r.saltati.length} già presenti` : ""}`); S.cat.stato = "completare"; render();
+    } catch (e) { toast(e instanceof AppError ? e.message : "Non riesco a caricare la bozza: serve internet la prima volta.", true); }
+  },
   openprize: (d) => { S.sheet = d.id; render(); },
   closesheet: () => { S.sheet = null; render(); },
   catfilter: (d) => { S.cat[d.k] = d.v; render(); },
   catarch: () => { S.cat.archived = !S.cat.archived; render(); },
   invfilter: (d) => { S.inv[d.k] = d.v; render(); },
   newprize: async () => { const v = await ask("Nuovo premio", PRIZE_FIELDS(null), "Aggiungi premio", "Solo punti: il prezzo d'acquisto non va scritto da nessuna parte."); if (!v) return; const id = await run(() => g.addPrize(v)); if (id) { toast("Premio aggiunto 🎁"); render(); } },
-  editprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Modifica premio", PRIZE_FIELDS(p), "Salva"); if (!v) return; const patch = { nome: v.nome, descrizione: v.descrizione, categoria: v.categoria, punti: v.punti, minimo: v.minimo }; if (v.foto) patch.foto = v.foto; if ((await run(() => g.editPrize(d.id, patch))) !== undefined) { toast("Premio salvato"); render(); } },
+  editprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Modifica premio", PRIZE_FIELDS(p), "Salva"); if (!v) return; const patch = { nome: v.nome, descrizione: v.descrizione, categoria: v.categoria, punti: v.punti, minimo: v.minimo }; if (v.foto) patch.foto = v.foto; if ((await run(() => g.editPrize(d.id, patch))) !== undefined) { if (p.bozza && Number(v.qta) > 0) await run(() => g.stockIn(d.id, v.qta, "Quantità iniziale")); toast("Premio salvato"); render(); } },
   archprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox(p.archiviato ? "Ripristinare il premio?" : "Archiviare il premio?", p.archiviato ? "Tornerà nel catalogo." : "Sparisce dal catalogo ma storico e pezzi restano salvati.", "Sì"))) return; if ((await run(() => g.setPrizeArchived(d.id, !p.archiviato))) !== undefined) { S.sheet = null; render(); } },
   stockin: async (d) => { const v = await ask("Carico merce", [{ name: "q", label: "Quanti pezzi sono arrivati", type: "number", mode: "numeric" }, { name: "m", label: "Nota (facoltativa)" }], "Carica"); if (v && (await run(() => g.stockIn(d.id, v.q, v.m))) !== undefined) { toast("Carico registrato"); render(); } },
   stockout: async (d) => { const v = await ask("Scarico merce", [{ name: "q", label: "Quanti pezzi togliere", type: "number", mode: "numeric" }, { name: "m", label: "Motivo (es. rotto, regalato)" }], "Scarica"); if (v && (await run(() => g.stockOut(d.id, v.q, v.m))) !== undefined) { toast("Scarico registrato"); render(); } },

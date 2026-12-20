@@ -71,3 +71,5 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 6px;b
 .thumb{width:56px;height:56px;border-radius:10px;overflow:hidden;background:#0e0c22;display:flex;align-items:center;justify-content:center;font-size:26px}.thumb img{width:100%;height:100%;object-fit:cover}
 .ph{max-width:100%;max-height:200px;border-radius:12px;margin-top:8px;display:block}.gold{color:var(--gold)}.bad{color:var(--bad)}
 textarea{resize:vertical}
+
+.pz.bozza .pp{color:var(--mut)}.pz.bozza .ps{color:#ffb347}

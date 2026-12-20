@@ -15,6 +15,21 @@ export const DEFAULT_SETTINGS = {
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
 
 export class AppError extends Error {}
+/** legge un elenco scritto a mano: una riga per premio → "nome; punti; pezzi; categoria" (separatori ; oppure tab). Punti e pezzi facoltativi. */
+export function parsePrizeLines(text) {
+  const num = (v) => { const t = String(v ?? "").replace(/[.\s]/g, "").replace(/pz|pezzi|punti/gi, ""); return t === "" ? null : Number(t); };
+  const rows = [], errors = [];
+  String(text || "").split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || /^\s*(#|\/\/)/.test(line)) return;
+    const c = line.split(/;|\t/).map((x) => x.trim()); const nome = c[0];
+    const punti = num(c[1]), qta = num(c[2]);
+    if (!nome) return errors.push({ riga: i + 1, msg: "manca il nome" });
+    if (punti !== null && (!Number.isInteger(punti) || punti < 0)) return errors.push({ riga: i + 1, msg: `punti non validi (“${c[1]}”)` });
+    if (qta !== null && (!Number.isInteger(qta) || qta < 0)) return errors.push({ riga: i + 1, msg: `pezzi non validi (“${c[2]}”)` });
+    rows.push({ nome, punti: punti || 0, qta: qta || 0, categoria: c[3] || "" });
+  });
+  return { rows, errors };
+}
 const fail = (m) => { throw new AppError(m); };
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -369,7 +384,7 @@ export class Gestionale {
       const p = t.get("prizes", id); if (!p) fail("Premio non trovato.");
       if (f.nome && t.all("prizes").some((x) => x.id !== id && !x.archiviato && x.nome.toLowerCase() === f.nome.toLowerCase())) fail("Esiste già un premio con questo nome.");
       const note = []; if (f.punti !== undefined && f.punti !== p.punti) note.push(`punti ${p.punti}→${f.punti}`); if (f.nome && f.nome !== p.nome) note.push(`nome ${p.nome}→${f.nome}`);
-      Object.assign(p, f); t.put("prizes", p);
+      Object.assign(p, f); if (f.punti > 0) p.bozza = false; t.put("prizes", p);
       this.#log(t, { type: "premio_modificato", delta: 0, note: `${p.nome}${note.length ? " · " + note.join(", ") : ""}` });
     });
   }
@@ -396,6 +411,7 @@ export class Gestionale {
     return this.#tx((t) => {
       const p = t.get("prizes", id); if (!p) fail("Premio non trovato.");
       if (p.archiviato) fail("Questo premio è archiviato.");
+      if (p.bozza) fail("Mancano i punti di questo premio: completa prima la scheda.");
       if (p.qta <= 0) fail("Premio ESAURITO.");
       let v = null; if (voucherId) { v = t.get("vouchers", voucherId); if (!v) fail("Buono non trovato."); }
       const m = this.#move(t, p, "consegna", -qty, nota || (v ? `Buono ${v.codice}` : "Consegna"), { voucherId, punti: p.punti * qty });
@@ -403,17 +419,38 @@ export class Gestionale {
       return m.saldo;
     });
   }
-  stockState(p) { return p.qta <= 0 ? "esaurito" : p.qta <= p.minimo ? "bassa" : "ok"; }
+  /** importa premi in blocco (elenco scritto o bozza dal video). Senza punti → "bozza" da completare. Nomi già presenti: saltati. */
+  async importPrizes(rows) {
+    this.#need("admin"); if (!Array.isArray(rows) || !rows.length) fail("Non c'è nessun premio da importare.");
+    const out = { creati: 0, saltati: [], errori: [] };
+    await this.#tx((t) => {
+      const nomi = new Set(t.all("prizes").filter((p) => !p.archiviato).map((p) => p.nome.toLowerCase()));
+      rows.forEach((r, i) => {
+        const nome = String(r.nome || "").trim(); const punti = Number(r.punti || 0), qta = Number(r.qta || 0);
+        if (!nome) return out.errori.push({ riga: i + 1, msg: "manca il nome" });
+        if (!Number.isInteger(punti) || punti < 0 || !Number.isInteger(qta) || qta < 0) return out.errori.push({ riga: i + 1, msg: `${nome}: numeri non validi` });
+        if (r.foto && (!/^data:image\/(jpeg|png|webp);base64,/.test(r.foto) || r.foto.length > 900000)) return out.errori.push({ riga: i + 1, msg: `${nome}: foto non valida` });
+        if (nomi.has(nome.toLowerCase())) return out.saltati.push(nome);
+        nomi.add(nome.toLowerCase());
+        const p = t.put("prizes", { id: uid("p"), nome, descrizione: String(r.descrizione || ""), categoria: String(r.categoria || ""), foto: r.foto || null, punti, minimo: 2, qta: 0, bozza: punti === 0, archiviato: false, creato: this.now() });
+        if (qta > 0) this.#move(t, t.get("prizes", p.id), "carico", qta, "Quantità iniziale (importazione)");
+        out.creati++;
+      });
+      if (out.creati) this.#log(t, { type: "premi_importati", delta: 0, note: `${out.creati} premi importati${out.saltati.length ? `, ${out.saltati.length} già presenti` : ""}` });
+    });
+    return out;
+  }
+  stockState(p) { if (p.bozza) return "bozza"; return p.qta <= 0 ? "esaurito" : p.qta <= p.minimo ? "bassa" : "ok"; }
   /** elenco per il catalogo: ricerca, fascia di punti, stato, archiviati */
   listPrizes({ q = "", band = "tutti", stato = "tutti", archived = false } = {}) {
     const b = BANDS.find((x) => x[0] === band) || BANDS[0]; q = String(q).toLowerCase().trim();
     return this.data.prizes.filter((p) => !!p.archiviato === !!archived
       && (!q || (p.nome + " " + p.descrizione + " " + p.categoria).toLowerCase().includes(q))
-      && p.punti >= b[2] && p.punti <= b[3]
-      && (stato === "tutti" || (stato === "disponibili" && p.qta > 0) || (stato === "esauriti" && p.qta <= 0) || (stato === "bassa" && this.stockState(p) === "bassa")))
+      && (b[0] === "tutti" || (!p.bozza && p.punti >= b[2] && p.punti <= b[3]))
+      && (stato === "tutti" || (stato === "completare" && p.bozza) || (stato === "disponibili" && !p.bozza && p.qta > 0) || (stato === "esauriti" && !p.bozza && p.qta <= 0) || (stato === "bassa" && this.stockState(p) === "bassa")))
       .sort((a, b2) => a.punti - b2.punti || a.nome.localeCompare(b2.nome));
   }
-  lowStock() { return this.data.prizes.filter((p) => !p.archiviato && this.stockState(p) !== "ok").sort((a, b) => a.qta - b.qta); }
+  lowStock() { return this.data.prizes.filter((p) => !p.archiviato && ["esaurito", "bassa"].includes(this.stockState(p))).sort((a, b) => a.qta - b.qta); }
   movementsHistory({ prizeId, tipo, limit = 300 } = {}) {
     return this.data.movements.filter((m) => (!prizeId || m.prizeId === prizeId) && (!tipo || m.tipo === tipo)).sort((a, b) => b.ts - a.ts || b.seq - a.seq).slice(0, limit);
   }
