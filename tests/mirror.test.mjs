@@ -17,7 +17,7 @@ test("voucherKey: stessa chiave per scritture diverse dello stesso codice, 64 he
 
 test("specchio: punti del membro = somma dei riquadri aperti; buono utilizzato visibile", async () => {
   const g = await setup();
-  const c = await g.addCustomer({ nome: "Luca", telefono: "333", note: "segreto" });
+  const c = await g.addCustomer({ nome: "Luca", telefono: "3331234567", note: "segreto" });
   await g.addRiquadro({ customerId: c, punti: 5000, fish: 4 }); await g.addRiquadro({ customerId: c, punti: 3000 });
   const r3 = await g.addRiquadro({ customerId: c, punti: 7000 });
   const vid = await g.issueVoucher(r3); const cod = g.data.vouchers.find((v) => v.id === vid).codice; await g.redeemVoucher(cod);
@@ -27,7 +27,7 @@ test("specchio: punti del membro = somma dei riquadri aperti; buono utilizzato v
   assert.equal(m.membri.u1.buoni[0].stato, "utilizzato");
   assert.equal(m.buoni[await voucherKey(cod)].stato, "utilizzato");
   const j = JSON.stringify(m);
-  for (const bad of [/fish/i, /omaggio/i, /euro/i, /€/, /spesa/i, /telefono/i, /segreto/, /email/i, /a@example\.it/, /333/]) assert.doesNotMatch(j, bad);
+  for (const bad of [/fish/i, /omaggio/i, /euro/i, /€/, /spesa/i, /telefono/i, /segreto/, /email/i, /a@example\.it/, /3331234567/]) assert.doesNotMatch(j, bad);
 });
 
 test("specchio catalogo: niente bozze/archiviati, disponibilità senza numeri", async () => {
