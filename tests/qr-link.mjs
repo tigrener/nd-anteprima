@@ -1,7 +1,5 @@
 // QR del buono = link alla pagina cliente. Il vecchio codice nudo e il link intero devono dare lo stesso risultato; l'invito è sul tagliandino.
 import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
-import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import assert from "node:assert/strict";
 const _pw = createRequire(import.meta.url)("playwright"), chromium = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium;
 const URL = "http://localhost:8765/", ok = (m) => console.log("✔", m);
