@@ -9,7 +9,7 @@ description: Procedura per pubblicare una nuova versione del gestionale in produ
 ## Passi
 1. Lavora su un ramo (`autonomo-dev` o simile), mai su `main`. Tutto salvato in commit.
 2. **Copia di sicurezza della produzione**: un ramo `backup-…` che punta a `origin/main` (`git push origin <commit>:refs/heads/backup-<data>`). I tag non si caricano (il collegamento si interrompe): usa un ramo. Non cancellare mai un backup esistente.
-3. **Aumenta la versione** della cache in `sw.js` (`const V = "nd-gest-vNN"`).
+3. **Aumenta la versione** della cache in `sw.js` (`const VERSIONE = "nd-gest-vNN"`).
 4. `node scripts/run-all.mjs` (completo, con Safari) → **TUTTO A POSTO**. Se cambi `src/core.js` o `src/db.js`: `node tests/migrazione.mjs` è obbligatoria (aggiorna dalla versione in produzione senza perdere dati).
 5. `node scripts/release-check.mjs --con-prove` → deve dire **PRONTO PER LA CONFERMA**. Non pubblica niente.
 6. **Chiedi conferma al proprietario**, in italiano semplice: cosa cambia per lui, cosa è stato provato, cosa NO (iPad e stampante veri), come si torna indietro.

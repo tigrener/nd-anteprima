@@ -126,7 +126,7 @@ function fnBody(src, name) {
   if (missing.length) add("ERRORE", "offline-cache", "File necessari NON nella cache offline (sw.js)", missing); else add("OK", "offline-cache", `Cache offline completa (${[...need].filter((n) => cached.has(n)).length} file necessari tutti presenti)`);
   const ghost = [...cached].filter((c) => c !== "." && !exists(c));
   if (ghost.length) add("ERRORE", "offline-fantasma", "La cache cita file che non esistono (l'installazione del service worker fallirebbe)", ghost);
-  const ver = (sw.match(/const V = "([^"]+)"/) || [])[1]; add("INFO", "sw-versione", `Versione cache del service worker: ${ver}`);
+  const ver = (sw.match(/const VERSIONE = "([^"]+)"/) || [])[1]; add("INFO", "sw-versione", `Versione cache del service worker: ${ver}`);
   if (/<script[^>]+src="https?:/.test(html) || /<link[^>]+href="https?:/.test(html)) add("ERRORE", "cdn", "index.html carica risorse da internet (CDN): non funzionerebbe offline"); else add("OK", "cdn", "Nessuna risorsa esterna: tutto locale (funziona offline)");
 }
 

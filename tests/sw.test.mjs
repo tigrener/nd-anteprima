@@ -5,7 +5,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 function carica() {
-  const handlers = {}; const ctx = { self: { location: { origin: "https://tigrener.github.io" }, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } }, caches: { open: async () => ({ addAll: async () => {}, put: async () => {} }), keys: async () => [], match: async () => undefined }, URL, fetch: async () => ({ clone: () => ({}) }) };
+  const handlers = {}; const ctx = { self: { location: { origin: "https://tigrener.github.io", hostname: "tigrener.github.io", pathname: "/nd-gestionale/sw.js" }, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } }, caches: { open: async () => ({ addAll: async () => {}, put: async () => {} }), keys: async () => [], match: async () => undefined }, URL, fetch: async () => ({ clone: () => ({}) }) };
   vm.runInNewContext(fs.readFileSync(new URL("../sw.js", import.meta.url), "utf8"), ctx); return handlers.fetch;
 }
 const gestita = (url, method = "GET") => { let r = false; carica()({ request: { url, method }, respondWith: () => { r = true; } }); return r; };

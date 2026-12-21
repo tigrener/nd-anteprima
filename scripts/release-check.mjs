@@ -11,7 +11,7 @@ sh("git status --porcelain") ? ko("ci sono modifiche non salvate (commit)") : ok
 prod ? ok(`produzione attuale: ${prod.slice(0, 7)} · versione da rilasciare: ${testa.slice(0, 7)}`) : ko("non riesco a leggere origin/main");
 const contiene = sh(`git branch -r --contains ${prod}`).split("\n").map((x) => x.trim()).filter((x) => /origin\/backup-/.test(x));
 contiene.length ? ok(`la produzione attuale è salvata nel ramo di sicurezza ${contiene[0]}`) : ko("la produzione attuale NON ha una copia di sicurezza: crea prima un ramo backup-… che punti a origin/main");
-const swV = (t) => (t.match(/const V = "([^"]+)"/) || [])[1]; const vNuova = swV(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8")), vProd = swV(sh("git show origin/main:sw.js"));
+const swV = (t) => (t.match(/const VERSIONE = "([^"]+)"/) || [])[1]; const vNuova = swV(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8")), vProd = swV(sh("git show origin/main:sw.js"));
 vNuova && vNuova !== vProd ? ok(`versione della cache aggiornata: ${vProd} → ${vNuova}`) : ko(`la versione della cache offline (${vNuova}) è uguale a quella in produzione: aggiornala in sw.js`);
 const diff = sh("git diff --name-only origin/main...HEAD").split("\n").filter(Boolean); ok(`file cambiati rispetto alla produzione: ${diff.length}`);
 const tocca = diff.filter((f) => /^src\/(db|core)\.js$/.test(f)); tocca.length ? avv(`cambiano il cuore dei dati (${tocca.join(", ")}): la prova di aggiornamento senza perdere dati (tests/migrazione.mjs) è OBBLIGATORIA`) : ok("il cuore dei dati non cambia");

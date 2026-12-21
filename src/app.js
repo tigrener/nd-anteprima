@@ -1,3 +1,4 @@
+import { ANTEPRIMA, NS } from "./ambiente.js";
 import { Gestionale, AppError, BANDS, parsePrizeLines } from "./core.js";
 import { IdbDb } from "./db.js";
 import { AutoBackup, IdbSnapStore } from "./backup.js";
@@ -7,11 +8,11 @@ import { inLettere } from "./lettere.js";
 import { Online } from "./online.js";
 import { ic } from "./icone.js";
 
-const g = new Gestionale(new IdbDb());
+const g = new Gestionale(new IdbDb(NS + "nd-gestionale"));
 const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per i test automatici)
-const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
+const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(NS + "nd-gestionale-copie"), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
 // più finestre sullo stesso iPad (Safari + icona Home): avviso reciproco quando una cambia i dati
-const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("nd-gestionale") : null;
+const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(NS + "nd-gestionale") : null;
 g.onChange = () => { online.touch(); ab.markChange(); bc?.postMessage("cambiato"); }; // ogni modifica → backup automatico dopo una pausa + avviso alle altre finestre
 if (bc) bc.onmessage = () => g.refresh().then(() => { if (!S.recovery && !(S.view === "scan" && !S.p.res)) render(); }).catch(() => {});
 const $app = document.getElementById("app");
@@ -104,7 +105,7 @@ function ask(title, fields, ok = "Conferma", note = "") {
 const confirmBox = async (t, note, ok = "Sì, conferma") => !!(await ask(t, [], ok, note));
 
 // ---------- schermate ----------
-const top = (title, back = "home") => `<div class="top">${back ? `<button class="btn sm ghost" data-go="${back}">‹ Indietro</button>` : ""}<div class="t">${esc(title)}</div><span class="who">${esc(g.user?.nome || "")}</span>${g.user ? `<button class="btn sm ghost" data-act="logout">Esci</button>` : ""}</div>`;
+const top = (title, back = "home") => `${ANTEPRIMA ? `<div class="anteprima-nota">ANTEPRIMA: prova della nuova grafica, dati separati da quelli veri</div>` : ""}<div class="top">${back ? `<button class="btn sm ghost" data-go="${back}">‹ Indietro</button>` : ""}<div class="t">${esc(title)}</div><span class="who">${esc(g.user?.nome || "")}</span>${g.user ? `<button class="btn sm ghost" data-act="logout">Esci</button>` : ""}</div>`;
 const err = () => (S.err ? `<div class="err">${esc(S.err)}</div>` : "");
 
 function vRecovery() {
@@ -290,7 +291,7 @@ function vCatalogo() {
 function sheetHtml() {
   const p = g.data.prizes.find((x) => x.id === S.sheet); if (!p) return "";
   const isA = g.user.ruolo === "admin", st = g.stockState(p), mv = g.movementsHistory({ prizeId: p.id, limit: 8 });
-  return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet">${ic("x")}</button>
+  return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet" aria-label="Chiudi">${ic("x")}</button>
    <div class="shimg">${p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">${ic("gift")}</div>`}</div>
    <h2 style="margin:8px 0 0">${esc(p.nome)}</h2><div class="pts">${p.bozza ? "punti da inserire" : fmt(p.punti) + " punti"}</div>
    <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" || st === "bozza" ? "y" : "ok"}" style="font-size:18px">${st === "bozza" ? "Da completare" : st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
