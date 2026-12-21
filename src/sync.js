@@ -40,6 +40,13 @@ export class SyncEngine {
   }
   async #dimenticati() {
     if (!this.g.user) return;
+    if (this.g.user.ruolo === "admin") { // richieste di cancellazione dei clienti: le esegue solo l'amministratore
+      for (const r of await this.cloud.list("cancellazioni")) {
+        const c = this.g.data.customers.find((x) => x.uid === r.id);
+        if (c) await this.g.forgetMember(c.id); else { await this.cloud.delete(`membri/${r.id}`); await this.cloud.delete(`profili/${r.id}`); } // mai agganciato: tolgo solo ciò che c'è online
+        await this.cloud.delete(`cancellazioni/${r.id}`);
+      }
+    }
     for (const uid of this.g.pendingForget()) {
       await this.cloud.delete(`membri/${uid}`); await this.cloud.delete(`profili/${uid}`);
       this.hash.delete(`membri/${uid}`); await this.g.ackForget(uid);

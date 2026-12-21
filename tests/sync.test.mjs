@@ -72,3 +72,12 @@ test("senza utente entrato (iPad bloccato) lo specchio si aggiorna ma le richies
   const { g, cloud, s, key } = await setup(); await richiesta(cloud, key); g.logout();
   const st = await s.run(); assert.equal(st.errore, null); assert.ok(cloud.docs.has(`richieste/${key}`)); assert.equal(st.richiesteNuove, 1);
 });
+
+test("richiesta di cancellazione del cliente: solo l'admin la esegue; dati personali via, richiesta consumata", async () => {
+  const { g, cloud, s, key } = await setup(); await richiesta(cloud, key); await s.run();
+  await cloud.set("cancellazioni/u1", { uid: "u1", ts: 5 });
+  await g.addUser({ nome: "Mamma", pin: "5678" }); g.logout(); await g.login(g.data.users.find((u) => u.nome === "Mamma").id, "5678");
+  await s.run(); assert.ok(cloud.docs.has("cancellazioni/u1")); assert.equal(g.data.customers[0].uid, "u1"); // operatore semplice: aspetta
+  g.logout(); await g.login(g.data.users.find((u) => u.ruolo === "admin").id, "1234");
+  await s.run(); assert.ok(!g.data.customers[0].uid && !g.data.customers[0].email); assert.ok(!cloud.docs.has("cancellazioni/u1")); assert.ok(!cloud.docs.has("membri/u1"));
+});
