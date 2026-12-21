@@ -405,6 +405,51 @@ export class Gestionale {
     this.#need("base");
     await this.#tx((t) => { const f = t.get("settings", "dimenticati"); if (f) { f.uids = f.uids.filter((u) => u !== uid); t.put("settings", f); } });
   }
+  // ---- coupon (fase 2): definizioni scaricate dal servizio online, uso registrato qui (anche senza internet) ----
+  get coupons() { return [...(this.data.settings.find((x) => x.id === "coupons")?.list || [])]; }
+  /** sostituisce la copia locale dei coupon (la scarica la sincronizzazione) */
+  async setCoupons(list) {
+    this.#need("base");
+    const ok = (Array.isArray(list) ? list : []).filter((c) => c && typeof c.id === "string" && c.id && typeof c.titolo === "string")
+      .map((c) => ({ id: c.id, titolo: c.titolo, testo: String(c.testo || ""), da: Number(c.da) || 0, a: Number(c.a) || 0, attivo: !!c.attivo }));
+    await this.#tx((t) => { t.put("settings", { id: "coupons", list: ok }); });
+  }
+  #couponVerdict(coupons, usi, customers, couponId, uid) {
+    const c = coupons.find((x) => x.id === couponId); const now = this.now();
+    if (!c) return { ok: false, motivo: "Coupon non riconosciuto: se è nuovo serve Internet per scaricarlo. Riprova tra poco." };
+    const cli = uid ? customers.find((x) => x.uid === uid) : null;
+    if (!cli) return { ok: false, motivo: "Cliente non iscritto (o conto cancellato): il coupon non vale.", coupon: c };
+    if (!c.attivo) return { ok: false, motivo: "Coupon disattivato.", coupon: c, cliente: cli.nome };
+    if (c.da && now < c.da) return { ok: false, motivo: `Il coupon non è ancora valido (parte il ${new Date(c.da).toLocaleDateString("it-IT")}).`, coupon: c, cliente: cli.nome };
+    if (c.a && now > c.a) return { ok: false, motivo: "Coupon scaduto.", coupon: c, cliente: cli.nome };
+    if (!cli.consensoOfferte) return { ok: false, motivo: "Il cliente non ha accettato le offerte: il coupon non è valido.", coupon: c, cliente: cli.nome };
+    const gia = usi.find((u) => u.couponId === couponId && u.uid === uid);
+    if (gia) return { ok: false, motivo: `Coupon già usato il ${new Date(gia.ts).toLocaleString("it-IT")}.`, coupon: c, cliente: cli.nome };
+    return { ok: true, coupon: c, cliente: cli.nome };
+  }
+  /** controllo (non cambia nulla): dice se il coupon di questo cliente si può usare adesso */
+  checkCoupon(couponId, uid) {
+    if (!this.user) fail("Devi prima entrare con il tuo PIN.");
+    const usi = this.data.settings.find((x) => x.id === "couponUsati")?.usi || [];
+    return this.#couponVerdict(this.coupons, usi, this.data.customers, couponId, uid);
+  }
+  /** uso ATOMICO: un solo uso per cliente anche con due finestre aperte */
+  async redeemCoupon(couponId, uid) {
+    this.#need("base");
+    return this.#tx((t) => {
+      const lista = t.get("settings", "coupons")?.list || [], rec = t.get("settings", "couponUsati") || { id: "couponUsati", usi: [] };
+      const r = this.#couponVerdict(lista, rec.usi, t.all("customers"), couponId, uid); if (!r.ok) fail(r.motivo);
+      rec.usi = [...rec.usi, { couponId, uid, ts: this.now(), by: this.user.nome, cloud: false }]; t.put("settings", rec);
+      this.#log(t, { type: "coupon_usato", delta: 0, note: `${r.coupon.titolo}` });
+      return { coupon: r.coupon, cliente: r.cliente };
+    });
+  }
+  /** usi non ancora comunicati al servizio online */
+  pendingCouponUses() { return (this.data.settings.find((x) => x.id === "couponUsati")?.usi || []).filter((u) => !u.cloud).map((u) => ({ couponId: u.couponId, uid: u.uid, ts: u.ts, by: u.by })); }
+  async ackCouponUse(couponId, uid) {
+    this.#need("base");
+    await this.#tx((t) => { const rec = t.get("settings", "couponUsati"); if (!rec) return; rec.usi = rec.usi.map((u) => (u.couponId === couponId && u.uid === uid ? { ...u, cloud: true } : u)); t.put("settings", rec); });
+  }
   /** elenco buoni visibili all'area clienti (le fish/buoni omaggio non sono mai nei buoni) */
   customerVouchers(customerId) {
     return this.data.vouchers.filter((v) => v.kind === "premio" && v.customerId === customerId);

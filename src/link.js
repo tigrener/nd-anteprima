@@ -6,3 +6,10 @@ export function parseVoucherCode(text) {
   if (!m) return t;
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
+
+/** QR del coupon nel conto del cliente: apre la pagina cliente; l'iPad legge `couponId.uid` dopo il "#k=" */
+export const couponUrl = (couponId, uid, base) => `${new URL("c/", base).href}#k=${encodeURIComponent(couponId)}.${encodeURIComponent(uid)}`;
+export function parseCoupon(text) {
+  const m = String(text || "").trim().match(/#k=([^.&\s]+)\.([^&\s]+)/); if (!m) return null;
+  try { return { couponId: decodeURIComponent(m[1]), uid: decodeURIComponent(m[2]) }; } catch { return null; }
+}

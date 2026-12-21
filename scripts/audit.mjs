@@ -150,7 +150,7 @@ function fnBody(src, name) {
     const body = cls.slice(m.index, i + 1 < methods.length ? methods[i + 1].index : cls.length);
     if (/#tx\(|db\.replaceAll|db\.commit/.test(body)) {
       if (!/#need\(|this\.user/.test(body) && !open.has(name)) issues.push(name);
-      if (!/#log\(|#move\(/.test(body) && !["init", "createFirstAdmin", "resetEverything", "#restore", "importBackup", "restoreOnSetup", "importPrizes", "ackForget"].includes(name) && !open.has(name)) logless.push(name);
+      if (!/#log\(|#move\(/.test(body) && !["init", "createFirstAdmin", "resetEverything", "#restore", "importBackup", "restoreOnSetup", "importPrizes", "ackForget", "setCoupons", "ackCouponUse"].includes(name) && !open.has(name)) logless.push(name);
     }
   });
   if (issues.length) add("ERRORE", "permessi", "Operazioni che modificano dati senza controllo permessi", issues); else add("OK", "permessi", "Ogni operazione che modifica i dati controlla i permessi (o è nella lista delle eccezioni giustificate)");
