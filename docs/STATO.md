@@ -85,3 +85,7 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 - Problemi incontrati e risolti: password dell'operatore diversa da quella scritta (rifatta, nuovo UID nelle regole, regole ripubblicate); accesso vecchio salvato nel browser dopo la cancellazione di un utente → ora la pagina cliente mostra "Esci e riprova" (da pubblicare).
 - Ancora NON provato: iPhone/Android del cliente che scansionano il QR del buono con la fotocamera nativa, stampante termica, informativa privacy verificata, dati veri (premi con punti).
 - Dati di prova da pulire prima dell'uso vero: cliente "Prova Riccardo", buono e coupon di prova (Rimuovi + Azzera sull'iPad, elimina coupon dalla pagina di gestione, utente cliente di prova in Firebase).
+
+## Audit finale e potenziamento strumenti (21/12/2026, sera)
+- Pubblicata la versione v23: Lighthouse, CSP, diagnostica locale. Audit finale in `docs/AUDIT-FINALE.md`; valutazione strumenti in `docs/VALUTAZIONE-STRUMENTI.md`; sicurezza in `docs/SICUREZZA-OWASP.md`.
+- Sito vero: Lighthouse 100/100/100, CSP attiva, regole Firebase verificate dall'esterno (`scripts/sito-vero.mjs`).
