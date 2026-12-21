@@ -1,6 +1,6 @@
 # Fidelizzazione clienti – progetto (bozza per approvazione)
 
-Stato: **BOZZA, non approvata. Non si scrive codice finché Riccardo non approva.**
+Stato: **APPROVATO da Riccardo il 2026-12-21** (pubblicazione in produzione sempre da confermare a parte).
 Data: 2026-12-21
 
 ## 1. Obiettivo
@@ -13,6 +13,9 @@ Il cliente che ha un buono stampato può, da casa, scansionare il QR sul buono, 
 4. **Costo 0 €**: solo piani gratuiti, nessuna carta di credito. Se una quota finisce, il servizio online si ferma, il gestionale no.
 5. **Privacy**: dati minimi (nome, email), due consensi separati (conto; offerte via email), link di disiscrizione in ogni email.
 6. **Nessuna pubblicazione in produzione senza conferma esplicita di Riccardo.**
+
+6b. **Si lavora sempre dal computer.** Ogni parte del progetto (codice, regole del database, pagine, impostazioni, procedure) deve poter essere letta, modificata, provata e pubblicata dal computer di Riccardo insieme a Claude Code, anche tra anni. Niente configurazioni nascoste solo su un telefono o solo a mano in una console: tutto ciò che si può va scritto nel repository e documentato (`docs/`), e ciò che richiede la console (es. Firebase) va descritto passo per passo in un file.
+6c. **Punti e buoni si modificano solo dall'iPad.** Dai telefoni (iPhone di Riccardo o della sorella) NON ora: semplicità e sicurezza prima. Eventuale uso da telefono = estensione futura, opzionale, da valutare dopo la fase 3.
 
 ## 3. Scelte tecniche (da approvare)
 - **Database online**: Firebase (piano Spark, gratis) – Firestore + Authentication con link via email (senza password; prova anche che l'email è del cliente).
