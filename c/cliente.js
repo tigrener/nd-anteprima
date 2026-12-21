@@ -183,9 +183,12 @@ async function cardOfferte(uid, prof) {
     c.usato ? "" : h("div", {}, qrCoupon(c.id, uid), h("p", { class: "mut" }, "Mostra questo QR in giostra: il coupon si usa una sola volta.")))) : [h("p", { class: "mut" }, "Al momento non ci sono coupon attivi. Torna a trovarci!")];
   return h("div", { class: "card" }, h("h2", {}, "I tuoi coupon"), ...righe, h("button", { class: "sec", onclick: () => setOfferte(prof, false) }, "Non voglio più ricevere offerte"));
 }
+/** toglie dall'elenco di accesso di Firebase l'utente stesso (con la sua email): senza questo l'email resterebbe là anche dopo "Cancella il mio conto" */
+async function eliminaAccesso() { await call(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${KEY()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: await token() }) }); }
 function cancella() {
   show(h("div", { class: "card" }, h("h1", {}, "Cancellare il conto?"), h("p", {}, "Cancelliamo il tuo nome, la tua email e i tuoi consensi. Il tuo storico nella giostra resta senza i tuoi dati personali."),
-    h("button", { class: "bad", onclick: async () => { const s = sess(); try { await createDoc("cancellazioni", s.uid, { uid: s.uid, ts: Date.now() }); await delDoc(`profili/${s.uid}`); } catch (e) { if (e.code !== "esiste") return show(errBox(e), h("button", { onclick: () => vConto() }, "Indietro")); } setSess(null); LS.removeItem("nd_c_pend"); LS.removeItem("nd_c_email"); show(h("div", { class: "ok" }, "Fatto: abbiamo preso in carico la cancellazione del tuo conto.")); } }, "Sì, cancella"),
+    h("button", { class: "bad", onclick: async () => { const s = sess(); try { await createDoc("cancellazioni", s.uid, { uid: s.uid, ts: Date.now() }); await delDoc(`profili/${s.uid}`); } catch (e) { if (e.code !== "esiste") return show(errBox(e), h("button", { onclick: () => vConto() }, "Indietro")); }
+      try { await eliminaAccesso(); } catch { /* i dati sono già cancellati: l'accesso resta da togliere a mano dalla console (vedi docs/PRIVACY-PER-CONSULENTE.md) */ } setSess(null); LS.removeItem("nd_c_pend"); LS.removeItem("nd_c_email"); show(h("div", { class: "ok" }, "Fatto: abbiamo preso in carico la cancellazione del tuo conto.")); } }, "Sì, cancella"),
     h("button", { class: "sec", onclick: () => vConto() }, "No, torna indietro")));
 }
 

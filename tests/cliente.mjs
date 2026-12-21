@@ -17,7 +17,7 @@ function finto(seed = {}) {
     if (m === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (modo === "403" && !u.host.startsWith("identitytoolkit")) return j({ error: { status: "PERMISSION_DENIED" } }, 403);
     if (modo === "429") return j({ error: { status: "RESOURCE_EXHAUSTED" } }, 429);
-    if (u.host.startsWith("identitytoolkit")) { if (u.pathname.includes("sendOobCode")) { log.mail++; return j({ email: "x" }); } return j({ localId: "u1", idToken: "T", refreshToken: "R", expiresIn: "3600", email: JSON.parse(body).email }); }
+    if (u.host.startsWith("identitytoolkit")) { if (u.pathname.includes("sendOobCode")) { log.mail++; return j({ email: "x" }); } if (u.pathname.includes("accounts:delete")) { log.eliminato = (log.eliminato || 0) + 1; return j({}); } return j({ localId: "u1", idToken: "T", refreshToken: "R", expiresIn: "3600", email: JSON.parse(body).email }); }
     const p = decodeURIComponent(u.pathname.split("/documents/")[1] || "");
     if (m === "GET") { if (docs.has(p)) return j({ name: "x/" + p, ...docs.get(p) }); const col = [...docs].filter(([k]) => k.startsWith(p + "/")); if (col.length || p === "catalogo") return j({ documents: col.map(([k, d]) => ({ name: "x/" + k, ...d })) }); return j({}, 404); }
     if (m === "POST") { const id = u.searchParams.get("documentId"), path = `${p}/${id}`; if (docs.has(path)) return j({}, 409); docs.set(path, JSON.parse(body)); log.scritture.push(path); return j({}); }
@@ -66,7 +66,8 @@ assert.ok(srv.log.scritture.every((x) => /^(profili|richieste|del profili|cancel
 
 // cancellazione del conto
 await p.click("text=Cancella il mio conto"); await p.click("text=Sì, cancella"); await p.waitForSelector("text=Fatto");
-assert.ok(srv.docs.has("cancellazioni/u1") && !srv.docs.has("profili/u1")); ok("cancellazione: richiesta creata e profilo tolto"); await ctx.close();
+assert.ok(srv.docs.has("cancellazioni/u1") && !srv.docs.has("profili/u1")); ok("cancellazione: richiesta creata e profilo tolto");
+assert.equal(srv.log.eliminato, 1); assert.equal(await p.evaluate(() => localStorage.getItem("nd_c_sess")), null); ok("cancellazione: anche l'utente (email) viene tolto dall'elenco di accesso, e il telefono si dimentica la sessione"); await ctx.close();
 
 // (b) buono già utilizzato
 srv = finto({ [`buoni/${K}`]: F({ punti: 24000, stato: "utilizzato", emesso: 1, scade: null }) }); ({ ctx, p } = await pagina(srv));

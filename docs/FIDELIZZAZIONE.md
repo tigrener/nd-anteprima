@@ -60,6 +60,7 @@ Tutto il codice è nel repository GitHub: basta riscaricarlo e lavorare con Clau
 Letture 50.000/giorno e scritture 20.000/giorno. Con qualche centinaio di clienti si resta molto sotto. Se si superassero, il servizio online **si ferma fino al giorno dopo** (nessun addebito) e l'iPad mostra "Limite gratuito raggiunto": il gestionale continua a funzionare.
 
 ## Informativa privacy (da far verificare)
+Scheda completa per il consulente: `docs/PRIVACY-PER-CONSULENTE.md`.
 La pagina `c/privacy.html` è una **bozza**: titolare Night and Day Claudi, zona Novara. Prima del lancio reale falla leggere a un consulente (nome o ragione sociale esatti, eventuale partita IVA). Per cancellare un cliente su sua richiesta: iPad → **Clienti online → Rimuovi**.
 
 ## Per chi sviluppa (Claude)
