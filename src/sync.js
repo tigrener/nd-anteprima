@@ -1,0 +1,65 @@
+// Sincronizzazione iPad → servizio online. NON lancia mai errori verso l'app e non blocca nessuna operazione:
+// se la rete manca, è lenta o la quota è finita, registra l'errore e riprova al giro successivo.
+import { AppError } from "./core.js";
+import { buildMirror } from "./mirror.js";
+import { CloudError } from "./cloud.js";
+
+const COLLEZIONI = ["buoni", "membri", "catalogo"];
+
+export class SyncEngine {
+  constructor({ g, cloud, now = Date.now }) {
+    Object.assign(this, { g, cloud, now });
+    this.status = { ultimoOk: null, errore: null, inCorso: false, richiesteNuove: 0 };
+    this.hash = new Map(); this.reconciled = false; this.running = null;
+  }
+  run() {
+    this.running ||= this.#run().finally(() => { this.running = null; });
+    return this.running;
+  }
+  async #run() {
+    const st = this.status; st.inCorso = true; st.richiesteNuove = 0;
+    try {
+      await this.#richieste(); await this.#dimenticati(); await this.#specchio();
+      st.ultimoOk = this.now(); st.errore = null;
+    } catch (e) {
+      st.errore = e instanceof CloudError ? { code: e.code, msg: e.message } : { code: "altro", msg: String(e?.message || e) };
+    } finally { st.inCorso = false; }
+    return st;
+  }
+  async #richieste() {
+    const lista = await this.cloud.list("richieste");
+    if (!this.g.user) { this.status.richiesteNuove = lista.length; return; } // iPad bloccato: le richieste aspettano
+    for (const r of lista) {
+      try { await this.g.linkMember({ uid: r.uid, nome: r.nome, email: r.email, consensoOfferte: !!r.consensoOfferte, voucherKey: r.id }); }
+      catch (e) {
+        if (!(e instanceof AppError)) { this.status.richiesteNuove++; continue; } // errore tecnico: riprovo dopo
+        await this.cloud.set(`rifiutate/${r.id}`, { uid: String(r.uid || ""), motivo: e.message, ts: this.now() }); // già collegato / non trovato
+      }
+      await this.cloud.delete(`richieste/${r.id}`);
+    }
+  }
+  async #dimenticati() {
+    if (!this.g.user) return;
+    for (const uid of this.g.pendingForget()) {
+      await this.cloud.delete(`membri/${uid}`); await this.cloud.delete(`profili/${uid}`);
+      this.hash.delete(`membri/${uid}`); await this.g.ackForget(uid);
+    }
+  }
+  async #specchio() {
+    const m = await buildMirror(this.g.data, this.now());
+    if (!this.reconciled) { // al primo giro tolgo dal servizio ciò che sull'iPad non esiste più
+      for (const col of COLLEZIONI) for (const d of await this.cloud.list(col)) if (!(d.id in m[col])) await this.cloud.delete(`${col}/${d.id}`);
+      this.reconciled = true;
+    }
+    const attuali = new Set();
+    for (const col of COLLEZIONI) {
+      for (const [id, doc] of Object.entries(m[col])) {
+        const path = `${col}/${id}`; attuali.add(path);
+        const { aggiornato, ...resto } = doc; void aggiornato; const h = JSON.stringify(resto);
+        if (this.hash.get(path) === h) continue;
+        await this.cloud.set(path, doc); this.hash.set(path, h);
+      }
+    }
+    for (const path of [...this.hash.keys()]) if (!attuali.has(path)) { await this.cloud.delete(path); this.hash.delete(path); }
+  }
+}
