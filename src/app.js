@@ -98,6 +98,7 @@ function vLogin() {
   return `<div class="top"><button class="btn sm ghost" data-act="pickuser" data-id="">‹ Cambia</button><div class="t">${esc(u?.nome)}</div></div><p class="dots">${"●".repeat(S.pin.length) || "&nbsp;"}</p>${err()}
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="btn" data-act="digit" data-d="${n}">${n}</button>`).join("")}<button class="btn" data-act="digit" data-d="C">C</button><button class="btn" data-act="digit" data-d="0">0</button><button class="btn pri" data-act="digit" data-d="OK">OK</button></div>`;
 }
+const notaOnline = () => { const n = online.note(); return n ? `<p class="mut" style="text-align:center">${esc(n)}</p>` : ""; };
 function vHome() {
   const isA = g.user.ruolo === "admin";
   const aperti = g.data.riquadri.filter((r) => r.stato === "aperto").length;
@@ -113,7 +114,7 @@ function vHome() {
   ${B("inventario", "📦 Inventario", g.lowStock().length ? `⚠️ ${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
   ${B("guida", "❓ Guida", "Come si usa, passo passo")}
   ${isA ? B("online", "🌐 Clienti online", online.configured ? online.line() : "Conto sul telefono dei clienti") : ""}
-  ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>${online.note() ? `<p class="mut" style="text-align:center">${esc(online.note())}</p>` : ""}`;
+  ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>${notaOnline()}`;
 }
 function vOnline() {
   const c = online.cfg, iscritti = g.data.customers.filter((x) => x.uid);

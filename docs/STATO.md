@@ -1,5 +1,5 @@
 # Stato — Night and Day Claudi Gestionale
-Ultimo aggiornamento: 20/12/2026
+Ultimo aggiornamento: 21/12/2026
 
 ## Fatto e PROVATO (in browser con formato iPad, non su iPad vero)
 - Punti, riquadri (una giocata = un riquadro, restano separati), buoni premio, convalida atomica, PIN e ruoli, storico, backup/ripristino, funzionamento senza internet.
@@ -45,3 +45,19 @@ Ultimo aggiornamento: 20/12/2026
 - Strumenti: ESLint, axe-core, WebKit; audit, invarianti, backup-check, release-check; 6 skill. Vedi `docs/STRUMENTI.md`.
 - Prove: logica, fuzz, audit, strumenti, skill + 11 prove nel browser su Chrome e su Safari/WebKit.
 - Per pubblicare serve la conferma del proprietario (skill `release-sicura`). Prima di pubblicare: nuova copia di sicurezza della produzione e aumento versione cache (già `nd-gest-v13`).
+
+
+## Fidelizzazione — fase 1 (ramo `fidelizzazione-design`, NON in produzione)
+Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano: `docs/superpowers/plans/2026-12-21-fidelizzazione-fase1.md` · guida per attivare il servizio: `docs/FIDELIZZAZIONE.md`.
+
+**Costruito e PROVATO (con un finto servizio online, Chrome e Safari/WebKit del computer):**
+- QR del buono = link alla pagina cliente (`c/#b=CODICE`); i vecchi buoni con il solo codice funzionano ancora; invito a iscriversi sul tagliandino.
+- Pagina cliente `c/`: buono (punti, stato), iscrizione (nome + email, consenso conto obbligatorio, consenso offerte facoltativo NON preselezionato), accesso con link via email, conto (punti, buoni, catalogo, "ultimo aggiornamento"), uscita, cancellazione del conto. Provata a 360 px con axe-core.
+- Schermata iPad "🌐 Clienti online" (solo admin): collegamento, sincronizzazione, elenco iscritti, "Rimuovi". Credenziali solo sul dispositivo (mai nei backup). Con il servizio spento o lento il gestionale lavora normalmente (convalida in pochi ms).
+- Regole di sicurezza `firebase/firestore.rules` provate con l'emulatore Firestore: **41 controlli** (il cliente non può scrivere punti/buoni/catalogo, né leggere conti altrui). `node scripts/regole.mjs`.
+- Difetto trovato e corretto: il service worker intercettava anche i servizi esterni (Firebase) e ne teneva copie → ora gestisce solo le pagine dell'app.
+
+**NON provato / da fare prima del lancio:**
+- Nessun progetto Firebase vero ancora creato (serve Riccardo: `docs/FIDELIZZAZIONE.md`), quindi: invio reale dell'email di accesso, link aperto da un telefono vero, quota gratuita reale NON provati.
+- iPad e telefoni veri NON provati. Informativa privacy `c/privacy.html` è una BOZZA da far verificare.
+- Fase 2 (coupon) e fase 3 (email di offerte) non iniziate. Foto del catalogo per i clienti: non incluse in fase 1.

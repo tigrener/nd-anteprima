@@ -83,3 +83,30 @@ test("dipendenza di esecuzione aggiunta al package.json → ERRORE", () => {
   const r = mutate("package.json", (s) => s.replace('"scripts"', '"dependencies": { "lodash": "4.0.0" },\n  "scripts"'));
   assert.equal(r.code, 1); assert.match(r.out, /\[dipendenze\]/);
 });
+
+test("fidelizzazione: euro nella pagina cliente → ERRORE", () => {
+  const r = mutate("c/cliente.js", (s) => s.replace("Il tuo buono", "Il tuo buono da 5 euro"));
+  assert.equal(r.code, 1); assert.match(r.out, /\[cliente-interno\]/);
+});
+test("fidelizzazione: fish nello specchio online → ERRORE", () => {
+  const r = mutate("src/mirror.js", (s) => s.replace("punti: v.punti,", "punti: v.punti, fish: 1,"));
+  assert.equal(r.code, 1); assert.match(r.out, /\[cliente-interno\]/);
+});
+test("regole aperte a tutti → ERRORE", () => {
+  const r = mutate("firebase/firestore.rules", (s) => s.replace("allow write: if operatore();\n    }\n    // Conto", "allow write: if true;\n    }\n    // Conto"));
+  assert.equal(r.code, 1); assert.match(r.out, /\[regole\]/);
+});
+test("UID reale dell'operatore scritto nelle regole del repository pubblico → ERRORE", () => {
+  const r = mutate("firebase/firestore.rules", (s) => s.replace('function operatore() { return request.auth != null && request.auth.uid == "__OPERATORE_UID__"; }', 'function operatore() { return request.auth != null && request.auth.uid == "AbC123RealUid"; }'));
+  assert.equal(r.code, 1); assert.match(r.out, /\[regole\]/);
+});
+test("chiave API Google in src/app.js → ERRORE, ma l'apiKey web di Firebase in c/config.js è ammessa", () => {
+  const chiave = "AIza" + "x".repeat(35);
+  assert.equal(mutate("src/app.js", (s) => s + `\nconst k = "${chiave}";\n`).code, 1);
+  const r = mutate("c/config.js", (s) => s.replace('apiKey: "DA-COMPILARE"', `apiKey: "${chiave}"`));
+  assert.equal(r.code, 0, r.out);
+});
+test("email dentro c/config.js → ERRORE", () => {
+  const r = mutate("c/config.js", (s) => s.replace('contatto: ""', 'contatto: "nome@esempio.it"'));
+  assert.equal(r.code, 1); assert.match(r.out, /\[cliente-config\]/);
+});

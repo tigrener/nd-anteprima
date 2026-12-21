@@ -22,7 +22,7 @@ Questa guida serve per attivare il **conto cliente sul telefono**. Si fa **una v
 
 ## Passo 3 — L'utente "operatore" (serve all'iPad)
 1. **Authentication → Utenti → Aggiungi utente.**
-2. Email: una qualsiasi di tua scelta (può essere un indirizzo inventato, es. `ipad@nd-fidelizzazione.example`). Password: lunga e **solo tua**: scrivila in un posto sicuro.
+2. Email: una qualsiasi di tua scelta (può essere un indirizzo inventato, es. `ipad@esempio.test`). Password: lunga e **solo tua**: scrivila in un posto sicuro.
 3. Nella lista, copia il valore della colonna **UID utente** (lettere e numeri lunghi). Ti serve al Passo 5.
 
 ## Passo 4 — Il database

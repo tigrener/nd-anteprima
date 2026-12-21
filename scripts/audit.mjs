@@ -28,7 +28,7 @@ const app = read("src/app.js"), core = read("src/core.js"), sw = read("sw.js"), 
   const hits = [];
   for (const f of files.filter((x) => isText(x) && !x.startsWith("src/vendor/") && !x.startsWith("data/"))) {
     const t = read(f);
-    t.split("\n").forEach((line, i) => { for (const [n, re] of pats) if (re.test(line) && !(f.startsWith("tests/") && /PROVA|CODICE|SEGRETO|FINT|SBAGLIATO|FAKE|TEST/i.test(line))) hits.push(`${f}:${i + 1} (${n})`); });
+    t.split("\n").forEach((line, i) => { for (const [n, re] of pats) if (re.test(line) && !(f === "c/config.js" && /apiKey/.test(line) && ["chiave Google API", "segreto assegnato"].includes(n)) && !(f.startsWith("tests/") && /PROVA|CODICE|SEGRETO|FINT|SBAGLIATO|FAKE|TEST/i.test(line))) hits.push(`${f}:${i + 1} (${n})`); });
   }
   const real = hits.filter((h) => !h.startsWith("tests/")), inTests = hits.filter((h) => h.startsWith("tests/"));
   if (real.length) add("ERRORE", "segreti", "Possibili segreti nel codice pubblico", real);
@@ -134,7 +134,7 @@ function fnBody(src, name) {
 {
   const found = [];
   for (const f of files.filter((x) => /^src\/(?!vendor).*\.js$/.test(x))) read(f).split("\n").forEach((l, i) => { if (/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/.test(l)) found.push(`${f}:${i + 1}`); });
-  const allowed = (x) => /^src\/backup\.js/.test(x) || /^src\/app\.js:(3[3-4]\d)/.test(x); // backup Drive + caricamento bozza locale
+  const allowed = (x) => /^src\/(backup|cloud)\.js/.test(x) || /^src\/app\.js:(3[3-6]\d)/.test(x); // backup Drive + servizio clienti (dati inseriti dall'utente) + caricamento bozza locale
   const odd = found.filter((x) => !allowed(x));
   if (odd.length) add("AVVISO", "rete", "Chiamate di rete in punti non previsti", odd); else add("OK", "rete", "Le uniche chiamate di rete sono il backup su Drive (codice+indirizzo inseriti dall'utente) e la bozza locale");
 }
@@ -150,7 +150,7 @@ function fnBody(src, name) {
     const body = cls.slice(m.index, i + 1 < methods.length ? methods[i + 1].index : cls.length);
     if (/#tx\(|db\.replaceAll|db\.commit/.test(body)) {
       if (!/#need\(|this\.user/.test(body) && !open.has(name)) issues.push(name);
-      if (!/#log\(|#move\(/.test(body) && !["init", "createFirstAdmin", "resetEverything", "#restore", "importBackup", "restoreOnSetup", "importPrizes"].includes(name) && !open.has(name)) logless.push(name);
+      if (!/#log\(|#move\(/.test(body) && !["init", "createFirstAdmin", "resetEverything", "#restore", "importBackup", "restoreOnSetup", "importPrizes", "ackForget"].includes(name) && !open.has(name)) logless.push(name);
     }
   });
   if (issues.length) add("ERRORE", "permessi", "Operazioni che modificano dati senza controllo permessi", issues); else add("OK", "permessi", "Ogni operazione che modifica i dati controlla i permessi (o è nella lista delle eccezioni giustificate)");
@@ -177,6 +177,22 @@ function fnBody(src, name) {
   if (wf && /branches:\s*\[main\]/.test(wf)) add("INFO", "produzione", "La pubblicazione parte SOLO da un invio sul ramo main (gli altri rami non pubblicano)");
   const bad = files.filter((f) => /^(tests|scripts|node_modules)\//.test(f) && false);
   void bad;
+}
+
+// ---------- 7. FIDELIZZAZIONE: pagina cliente, specchio online e regole ----------
+{
+  const lato = files.filter((f) => /^c\//.test(f) && isText(f)).concat(["src/mirror.js", "src/link.js"].filter(exists));
+  const vietato = /€|\beuro\b|\bfish\b|omaggio|omaggi|spesaCliente|euroPerFish|giall[oi]/i, bad = [];
+  for (const f of lato) read(f).split("\n").forEach((l, i) => { if (vietato.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
+  if (bad.length) add("ERRORE", "cliente-interno", "La pagina cliente o lo specchio online contengono euro/fish/omaggi (dati interni)", bad);
+  else add("OK", "cliente-interno", `Nessun euro, fish o omaggio nella pagina cliente e nello specchio online (${lato.length} file)`);
+  if (exists("c/config.js")) { const cfg = read("c/config.js"); if (/@/.test(cfg.replace(/\/\/.*$/gm, ""))) add("ERRORE", "cliente-config", "c/config.js contiene un indirizzo email: nel repository pubblico non va"); else add("OK", "cliente-config", "c/config.js contiene solo valori pubblici (nessuna email)"); }
+  if (exists("firebase/firestore.rules")) {
+    const R = read("firebase/firestore.rules"), apri = R.split("\n").filter((l) => /if true/.test(l) && !/allow get: if true/.test(l) && !/allow read, write: if false/.test(l));
+    const uidReale = /request\.auth\.uid == "(?!__OPERATORE_UID__)[^"]+"/.test(R);
+    if (apri.length || uidReale || !/__OPERATORE_UID__/.test(R)) add("ERRORE", "regole", "Le regole hanno accessi aperti a tutti o un UID reale nel repository pubblico", apri.concat(uidReale ? ["UID reale"] : []));
+    else add("OK", "regole", "Regole Firestore: nessun accesso aperto (solo la lettura di un singolo buono) e UID operatore solo come segnaposto");
+  }
 }
 
 // ---------- rapporto ----------

@@ -1,4 +1,4 @@
-// Specchio online (SOLA LETTURA per i clienti): funzioni pure, nessun dato interno (fish, euro, telefoni, note, email).
+// Specchio online (SOLA LETTURA per i clienti): funzioni pure. Contiene solo punti, buoni e catalogo: nessun dato interno del gestionale.
 import { voucherKey } from "./core.js";
 
 export { voucherKey };

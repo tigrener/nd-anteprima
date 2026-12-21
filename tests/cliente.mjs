@@ -74,6 +74,11 @@ await p.goto(`${BASE}c/#b=${COD}`); await p.waitForSelector("text=24.000 punti")
 // buono sconosciuto
 srv = finto(); ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/#b=ND-ZZZZ-ZZZZ`); await p.waitForSelector("text=non riconosciuto"); ok("buono sconosciuto: messaggio chiaro"); await ctx.close();
 
+// buono già collegato a un altro conto: il cliente lo vede spiegato (non resta "Quasi fatto")
+srv = finto({ [`rifiutate/${K}`]: F({ uid: "u1", motivo: "Buono già collegato a un altro conto.", ts: 1 }), ...premi }); ({ ctx, p } = await pagina(srv));
+await p.goto(`${BASE}c/#b=${COD}`).catch(() => {}); await p.evaluate(() => { localStorage.setItem("nd_c_email", "m@example.it"); localStorage.setItem("nd_c_pend", JSON.stringify({ nome: "M", email: "m@example.it", consensoOfferte: false, key: "" })); });
+await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelector("text=già collegato a un altro conto"); assert.doesNotMatch(await testo(p), /Quasi fatto/); ok("buono rifiutato: spiegazione chiara al cliente"); await ctx.close();
+
 // (e) link aperto su un altro telefono: chiede l'email
 srv = finto(); ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelector("text=Conferma la tua email"); ok("link su telefono diverso: chiede di riscrivere l'email"); await ctx.close();
 

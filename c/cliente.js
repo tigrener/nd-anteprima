@@ -128,6 +128,7 @@ async function rientro(oob, key) {
   } catch (e) { show(errBox(e), h("button", { onclick: () => location.reload() }, "Riprova")); }
 }
 async function collega(key, dati, silenzioso) {
+  LS.setItem("nd_c_key", key); // ricordo quale buono ho chiesto di collegare (per mostrare un eventuale rifiuto)
   const s = sess(); const prof = dati || (await getDoc(`profili/${s.uid}`));
   try { await createDoc("richieste", key, { uid: s.uid, nome: prof?.nome || "", email: prof?.email || s.email, consensoOfferte: !!prof?.consensoOfferte, ts: Date.now() }); }
   catch (e) { if (e.code !== "esiste") { if (silenzioso) throw e; return show(errBox(e)); } }
@@ -139,10 +140,10 @@ async function vConto() {
   show(h("p", {}, "Carico il tuo conto…"));
   let m, cat, rif;
   try { [m, cat] = await Promise.all([getDoc(`membri/${s.uid}`), listDocs("catalogo")]); } catch (e) { return show(errBox(e), h("button", { onclick: () => vConto() }, "Riprova")); }
-  const k = []; const pend = json(LS.getItem("nd_c_pend"));
+  const k = [];
   if (!m) {
-    if (pend?.key) try { rif = await getDoc(`rifiutate/${pend.key}`); } catch { /* non importante */ }
-    k.push(rif ? h("div", { class: "err", role: "alert" }, "Questo buono è già collegato a un altro conto. Chiedi aiuto in giostra.")
+    const ultimo = LS.getItem("nd_c_key"); if (ultimo) try { rif = await getDoc(`rifiutate/${ultimo}`); } catch { /* non importante */ }
+    k.push(rif ? h("div", { class: "err", role: "alert" }, /già collegato/.test(rif.motivo || "") ? "Questo buono è già collegato a un altro conto. Chiedi aiuto in giostra." : "Non siamo riusciti a collegare questo buono al tuo conto. Chiedi aiuto in giostra.")
       : h("div", { class: "card" }, h("h1", {}, "Quasi fatto!"), h("p", {}, "Il tuo conto è creato. I punti compariranno qui appena il gestore della giostra li aggiorna (di solito entro pochi minuti, se ha Internet)."), h("button", { onclick: () => vConto() }, "Aggiorna")));
   } else {
     k.push(h("div", { class: "card" }, h("p", { class: "mut" }, `Ciao ${m.nome}`), h("div", { class: "punti" }, `${fmt(m.punti)} punti`), h("p", { class: "mut" }, `Ultimo aggiornamento dei punti: ${ora(m.aggiornato)}`)));

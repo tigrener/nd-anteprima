@@ -23,5 +23,11 @@ Sviluppo, test, debug, documentazione e installazioni **gratuite e verificate** 
 ## Skill del progetto (`.claude/skills`)
 audit-gestionale · test-offline · sicurezza-buoni · backup-check · inventario-check · release-sicura.
 
+## Fidelizzazione (conto cliente online)
+- `c/` è la pagina pubblica dei clienti: **mai** euro, fish, omaggi, telefoni, note. Solo `c/config.js` può contenere l'apiKey web di Firebase (pubblica) e **nessuna email**.
+- Solo l'iPad scrive punti/buoni/catalogo online (`src/sync.js`, `src/mirror.js`). Il cliente può scrivere solo profilo, richiesta di aggancio e cancellazione (`firebase/firestore.rules`). Dopo ogni modifica alle regole: `node scripts/regole.mjs`.
+- Credenziali del servizio solo in `localStorage` dell'iPad (`nd_fid_*`), mai nei dati/backup. La sincronizzazione non deve mai rallentare o bloccare il lavoro offline.
+- Il service worker non deve gestire servizi esterni né `/c/`. Tutto si deve poter modificare dal computer con Claude Code: passi della console Firebase in `docs/FIDELIZZAZIONE.md`.
+
 ## Struttura
-`src/core.js` logica (Gestionale, permessi, storico) · `src/db.js` archivio (IndexedDB, controllo tra finestre) · `src/app.js` interfaccia · `src/backup.js` backup · `sw.js` offline · `backend/backup.gs` Google Apps Script · `docs/` guide e stato.
+`src/core.js` logica (Gestionale, permessi, storico) · `src/db.js` archivio (IndexedDB, controllo tra finestre) · `src/app.js` interfaccia · `src/backup.js` backup · `src/mirror.js` `src/cloud.js` `src/sync.js` `src/online.js` conto cliente online · `c/` pagina clienti · `firebase/` regole · `sw.js` offline · `backend/backup.gs` Google Apps Script · `docs/` guide e stato.
