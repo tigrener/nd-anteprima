@@ -42,7 +42,7 @@ Il cliente che ha un buono stampato può, da casa, scansionare il QR sul buono, 
 - *Cambio condizioni piano gratuito Firebase* → da riverificare prima di iniziare.
 
 ## 7. Punti ancora aperti
-- Dati del titolare del trattamento per l'informativa (nome attività, indirizzo, email).
+- Titolare del trattamento: **Night and Day Claudi** (email già indicata da Riccardo, la stessa dei buoni). Mancano ancora indirizzo/dati legali per l'informativa. L'email non va scritta in documenti del repository pubblico.
 - Se i coupon si creano solo da iPad (admin) o anche dal computer.
 - Verifica condizioni attuali Firebase Spark.
 
