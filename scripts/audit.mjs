@@ -67,7 +67,7 @@ function fnBody(src, name) {
   if (!tk) add("ERRORE", "tagliandino", "Impossibile trovare il tagliandino nel codice (aggiorna l'audit)");
   else if (/fish|omaggio|giall|euro|€|saldo|\.fish|omaggi/i.test(tk)) add("ERRORE", "tagliandino", "Il tagliandino stampato contiene dati interni (omaggi/euro)", [tk.match(/fish|omaggio|giall|euro|€|saldo|omaggi/i)[0]]);
   else add("OK", "tagliandino", "Il tagliandino stampato non contiene omaggi, euro o dati interni");
-  const qr = [...app.matchAll(/qrSvg\(([^)]*)\)/g)].map((m) => m[1]).filter((x) => x && !/^text$/.test(x));
+  const qr = [...app.matchAll(/qrSvg\(((?:[^()]|\([^()]*\))*)\)/g)].map((m) => m[1]).filter((x) => x && !/^text$/.test(x));
   if (qr.some((x) => !/^(v\.codice|voucherUrl\(v\.codice\))$/.test(x.trim()))) add("ERRORE", "qr-contenuto", "Il QR contiene altro oltre al codice del buono", qr); else add("OK", "qr-contenuto", "Il QR contiene solo il link con il codice del buono");
   // il record del buono non deve mai portare dati interni
   const issue = (core.match(/async issueVoucher[\s\S]*?\n {2}}\n/) || [""])[0];
@@ -94,7 +94,7 @@ function fnBody(src, name) {
           const before = expr.slice(0, mm.index), after = expr.slice(mm.index + mm[0].length);
           const insideEsc = (before.match(/esc\(/g) || []).length > 0;
           const isCondition = /^\s*(\?|&&|\|\||===|!==|\)\s*\?)/.test(after) || /!\s*[A-Za-z.]*$/.test(before);
-          const isCode = mm[1] === "codice" && /qrSvg\(\s*[A-Za-z]*$/.test(before);
+          const isCode = mm[1] === "codice" && /qrSvg\(\s*(voucherUrl\()?[A-Za-z]*$/.test(before);
           if (!insideEsc && !isCondition && !isCode && !sanitized && !/\b(String|Number)\(|fmt\(|dt\(|ago\(/.test(before.slice(-14))) { safe = false; break; }
         }
         if (!safe && !/^\s*(top|esc|fmt|dt|ago)\(/.test(expr)) findings.push(`riga ${app.slice(0, i).split("\n").length}: \${${expr.trim().slice(0, 70)}}`);

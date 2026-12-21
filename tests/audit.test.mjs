@@ -75,7 +75,7 @@ test("testo dell'utente scritto senza protezione esc() → AVVISO xss", () => {
 });
 
 test("il QR contiene altro oltre al codice → ERRORE", () => {
-  const r = mutate("src/app.js", (s) => s.replace('${qrSvg(v.codice)}<div class="c">', '${qrSvg(v.codice + v.fish)}<div class="c">'));
+  const r = mutate("src/app.js", (s) => s.replace('${qrSvg(voucherUrl(v.codice))}<div class="c">', '${qrSvg(voucherUrl(v.codice) + v.fish)}<div class="c">'));
   assert.equal(r.code, 1); assert.match(r.out, /\[qr-contenuto\]/);
 });
 
