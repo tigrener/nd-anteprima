@@ -50,7 +50,7 @@ await home(); await p.waitForSelector("text=modifiche in attesa di internet"); o
 await ctx.setOffline(false); await waitFiles(n1 + 1, 10000); assert.equal(JSON.parse(files.at(-1).data).dati.riquadri.length, 3); ok("torna internet → salva da solo tutti e 3 i riquadri");
 
 // copie sull'iPad + ripristino
-await home(); await p.click("text=Impostazioni"); await p.waitForSelector("[data-act=restoresnap]"); const nsnap = await p.locator("[data-act=restoresnap]").count(); assert.ok(nsnap >= 2); ok(`copie automatiche sull'iPad: ${nsnap}`);
+let nsnap = 0; for (let i = 0; i < 20 && nsnap < 2; i++) { await home(); await p.click("text=Impostazioni"); await p.waitForSelector("[data-act=restoresnap]"); nsnap = await p.locator("[data-act=restoresnap]").count(); if (nsnap < 2) await p.waitForTimeout(250); } /* la copia si salva un attimo dopo: si riprova per qualche secondo */ assert.ok(nsnap >= 2); ok(`copie automatiche sull'iPad: ${nsnap}`);
 await p.waitForSelector("text=sì ✅", { timeout: 3000 }).catch(() => {}); await p.screenshot({ path: "/tmp/nd-backup-impostazioni.png", fullPage: true });
 await p.locator("[data-act=restoresnap]").nth(1).click(); await p.click('.modal [data-x="1"]'); await p.waitForSelector("text=Chi sei?");
 await p.click("[data-act=pickuser]"); await pin("1234"); const nr = await p.evaluate(() => window.__g.data.riquadri.length); assert.ok(nr >= 1 && nr < 3); ok(`ripristino da copia sull'iPad: tornato a ${nr} riquadro/i`);
