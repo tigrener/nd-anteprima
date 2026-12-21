@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const req = createRequire(import.meta.url), _pw = req("playwright"), engine = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium;
 const axePath = req.resolve("axe-core/axe.min.js"), BASE = "http://localhost:8765/", ok = (m) => console.log("✔", m);
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS" };
-const b = await engine.launch(); const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: "block" }); await ctx.addInitScript(() => { window.__ND_CFG = { projectId: "p", apiKey: "K" }; });
+const b = await engine.launch(); const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: "block", bypassCSP: true }); await ctx.addInitScript(() => { window.__ND_CFG = { projectId: "p", apiKey: "K" }; });
 const docs = new Map([["usi/cpA_u1", { fields: { uid: { stringValue: "u1" }, couponId: { stringValue: "cpA" } } }], ["usi/cpA_u2", { fields: { uid: { stringValue: "u2" }, couponId: { stringValue: "cpA" } } }],
   ["coupon/cpA", { fields: { titolo: { stringValue: "Gettone gratis" }, testo: { stringValue: "Un gettone" }, da: { integerValue: String(Date.now() - 86400000) }, a: { integerValue: String(Date.now() + 86400000) }, attivo: { booleanValue: true } } }]]);
 let passwordOk = false;

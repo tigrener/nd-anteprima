@@ -196,6 +196,24 @@ function fnBody(src, name) {
   }
 }
 
+// ---------- 8. SICUREZZA DELLE PAGINE (OWASP A03/A05): politica di sicurezza dei contenuti ----------
+{
+  const pagine = files.filter((f) => f === "index.html" || /^c\/[^/]+\.html$/.test(f)), bad = [];
+  const ammessi = ["'self'", "https://firestore.googleapis.com", "https://identitytoolkit.googleapis.com", "https://securetoken.googleapis.com", "https://script.google.com", "https://script.googleusercontent.com"];
+  for (const f of pagine) {
+    const t = read(f), m = t.match(/Content-Security-Policy" content="([^"]+)"/);
+    if (!m) { bad.push(`${f}: manca la politica di sicurezza (CSP)`); continue; }
+    const dir = Object.fromEntries(m[1].split(";").map((x) => x.trim().split(/\s+/)).filter((x) => x[0]).map(([k, ...v]) => [k, v]));
+    if ((dir["script-src"] || []).some((x) => /unsafe-inline|unsafe-eval|\*/.test(x))) bad.push(`${f}: script-src troppo largo`);
+    if (!dir["object-src"]?.includes("'none'") || !dir["base-uri"]?.includes("'self'")) bad.push(`${f}: object-src/base-uri non restrittivi`);
+    for (const h of dir["connect-src"] || []) if (!ammessi.includes(h)) bad.push(`${f}: connect-src verso un indirizzo non previsto (${h})`);
+    if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(t.replace(/<!--[\s\S]*?-->/g, ""))) bad.push(`${f}: script scritto dentro la pagina (vietato dalla CSP)`);
+    if (/\son(click|load|error|submit)=/i.test(t)) bad.push(`${f}: gestore di eventi scritto dentro la pagina`);
+  }
+  for (const f of files.filter((x) => /^(src|c)\/.*\.js$/.test(x) && !x.startsWith("src/vendor/"))) read(f).split("\n").forEach((l, i) => { if (/\son(click|load|error)=["']/.test(l) || /javascript:/.test(l)) bad.push(`${f}:${i + 1}: gestore di eventi scritto nel testo della pagina`); });
+  if (bad.length) add("ERRORE", "csp", "Politica di sicurezza dei contenuti (CSP) debole o mancante", bad); else add("OK", "csp", `Politica di sicurezza (CSP) presente e restrittiva su ${pagine.length} pagine: niente script o gestori scritti nella pagina, indirizzi esterni solo Firebase e Google`);
+}
+
 // ---------- rapporto ----------
 const order = { ERRORE: 0, AVVISO: 1, OK: 2, INFO: 3 }, ic = { ERRORE: "❌", AVVISO: "⚠️ ", OK: "✅", INFO: "ℹ️ " };
 results.sort((a, b) => order[a.level] - order[b.level]);

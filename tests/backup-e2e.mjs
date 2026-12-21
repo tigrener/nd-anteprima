@@ -16,7 +16,7 @@ const drive = http.createServer((req, res) => {
 }).listen(8766);
 const ok = (m) => console.log("✔", m);
 const URL = "http://localhost:8765/";
-const b = await chromium.launch(); const ctx = await b.newContext({ ...devices["iPad (gen 7)"], acceptDownloads: true }); const p = await ctx.newPage();
+const b = await chromium.launch(); const ctx = await b.newContext({ ...devices["iPad (gen 7)"], acceptDownloads: true, bypassCSP: true }); const p = await ctx.newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 await p.addInitScript(() => { localStorage.setItem("nd_debounce_ms", "300"); localStorage.setItem("nd_mincloud_ms", "0"); localStorage.setItem("nd_minsnap_ms", "0"); });
 const modal = async (vals) => { for (const [k, v] of Object.entries(vals)) await p.fill(`.modal [name=${k}]`, String(v)); await p.click('.modal [data-x="1"]'); };

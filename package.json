@@ -13,6 +13,8 @@
     "test:veloce": "node scripts/run-all.mjs --veloce",
     "backup:check": "node scripts/backup-check.mjs",
     "release:check": "node scripts/release-check.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "regole": "node scripts/regole.mjs",
     "server": "node scripts/server.mjs"
   },
   "devDependencies": {

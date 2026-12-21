@@ -114,3 +114,11 @@ test("email dentro c/config.js → ERRORE", () => {
 test("pagina di gestione coupon: può vietare la parola euro ma non mostrare fish/omaggi → ERRORE", () => {
   assert.equal(mutate("c/admin.js", (s) => s.replace('h("h1", {}, "Gestione coupon")', 'h("h1", {}, "Gestione coupon e omaggi")')).code, 1);
 });
+
+test("CSP: se si toglie la politica di sicurezza dalla pagina cliente → ERRORE", () => {
+  const r = mutate("c/index.html", (s) => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, "")); assert.equal(r.code, 1); assert.match(r.out, /\[csp\]/);
+});
+test("CSP: uno script scritto dentro la pagina o un indirizzo non previsto → ERRORE", () => {
+  assert.equal(mutate("index.html", (s) => s.replace('<script src="src/avvio.js"></script>', "<script>window.x=1</script>")).code, 1);
+  const r = mutate("c/admin.html", (s) => s.replace("https://identitytoolkit.googleapis.com", "https://cattivo.example.org")); assert.equal(r.code, 1); assert.match(r.out, /\[csp\]/);
+});

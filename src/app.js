@@ -24,6 +24,7 @@ const dt = (ts) => new Date(ts).toLocaleString("it-IT", { dateStyle: "short", ti
 const qrSvg = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 3},${r + 3}h1v1h-1z`;
   return `<svg class="qr" viewBox="0 0 ${n + 6} ${n + 6}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
+const erroriRecenti = () => { try { return JSON.parse(localStorage.getItem("nd_errori") || "[]"); } catch { return []; } };
 const voucherUrl = (c) => vUrl(c, location.href);
 const ago = (ts) => { if (!ts) return "mai"; const m = Math.round((Date.now() - ts) / 60000); return m < 2 ? "adesso" : m < 60 ? `${m} minuti fa` : m < 1440 ? `${Math.round(m / 60)} ore fa` : `${Math.round(m / 1440)} giorni fa`; };
 function bkBanner() {
@@ -191,6 +192,10 @@ function vImpostazioni() {
    <form data-form="cloud"><label>Indirizzo del servizio (finisce con /exec)</label><input name="url" value="${esc(localStorage.getItem("nd_cloud_url") || "")}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"><label>Codice segreto (lo stesso messo nello script)</label><input name="token" type="password" value="${esc(localStorage.getItem("nd_cloud_token") || "")}" autocomplete="off">
    <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button><button type="button" class="btn ghost" data-act="gentoken">🎲 Genera un codice</button></div></form></div>
   <div class="card" style="border:2px solid var(--bad)"><h2 style="color:var(--bad)">🧹 Azzera i dati di prova</h2><p class="mut">Cancella <b>tutto</b> (clienti, punti, premi, utenti) e riparte da zero. Prima ti scarica una copia di sicurezza. Usalo <b>solo</b> dopo le prove, prima di iniziare per davvero.</p><button class="btn bad" data-act="resetall">Azzera tutto…</button></div>
+  <div class="card"><h2>🩺 Diagnostica</h2><p class="mut">Serve se qualcosa non va: fai uno screenshot di questa scheda e mandalo. I dati restano solo su questo dispositivo.</p>
+   <table><tr><td>App</td><td>${esc(S.versione || "…")}</td></tr><tr><td>Internet</td><td>${navigator.onLine ? "collegato" : "assente"}</td></tr><tr><td>Clienti online</td><td>${esc(online.line())}</td></tr><tr><td>Ultimo backup</td><td>${esc(ago(Math.max(ab.status().lastFile, ab.status().lastCloud)))}</td></tr>
+   <tr><td>Errori recenti</td><td>${erroriRecenti().length ? erroriRecenti().slice(-5).map((x) => esc(dt(x.ts) + " · " + x.msg)).join("<br>") : "nessuno ✅"}</td></tr></table>
+   ${erroriRecenti().length ? `<button class="btn ghost sm" data-act="svuotaerrori">Svuota l'elenco degli errori</button>` : ""}</div>
   <div class="card"><h2>🗂️ Copie automatiche sull'iPad</h2><p class="mut">Una ogni 10 minuti circa quando cambia qualcosa (ultime 30). Servono per tornare indietro dopo un errore, ma <b>non</b> proteggono se l'iPad si rompe.</p>
    <table>${S.snaps.slice(0, 6).map((x) => `<tr><td>${dt(x.ts)}</td><td>${x.kb} KB</td><td style="text-align:right"><button class="btn sm ghost" data-act="restoresnap" data-id="${x.id}">Ripristina</button></td></tr>`).join("") || `<tr><td class="mut">Ancora nessuna copia.</td></tr>`}</table></div>`;
 }
@@ -403,6 +408,7 @@ const ACT = {
     try { const r = await g.redeemCoupon(d.cid, d.uid); toast("Coupon segnato come usato ✔"); go("scan", { res: { kind: "couponDone", titolo: r.coupon.titolo, cliente: r.cliente } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go("scan", { res: { kind: "error", msg: e.message } }); }
   },
+  svuotaerrori: () => { localStorage.removeItem("nd_errori"); render(); },
   onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(true); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
   onclear: async () => { if (!(await confirmBox("Scollegare?", "I clienti non vedranno più aggiornamenti finché non ricolleghi.", "Sì, scollega"))) return; online.clearCfg(); render(); },
   onforget: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); if (!(await confirmBox("Rimuovere questo iscritto?", `${c?.nome}: cancello nome, email e consensi online. Lo storico dei punti resta, senza dati personali.`, "Sì, rimuovi"))) return; if ((await run(() => g.forgetMember(d.id))) !== undefined) { toast("Rimosso"); online.sync().then(render).catch(() => {}); render(); } },
@@ -466,10 +472,11 @@ document.addEventListener("submit", async (e) => {
 
 // ---------- avvio ----------
 const vAttesa = () => `<h1>Sto aggiornando i dati…</h1><div class="card"><p>Su questo telefono (o iPad) c'è <b>un'altra scheda o finestra</b> con questa app ancora aperta, e blocca l'aggiornamento.</p><p><b>Chiudi le altre schede di Safari</b> con questa app (e l'app sulla schermata Home, se è aperta): questa pagina riparte da sola.</p><p class="mut">I tuoi dati non sono stati toccati.</p></div>`;
-const vErroreAvvio = (e) => `<h1>L'app non riesce a partire</h1><div class="card"><p>Chiudi tutte le schede di Safari con questa app e riprova.</p><p class="mut">Dettaglio per Riccardo: ${esc(e?.message || e)}</p><p><button class="btn pri" onclick="location.reload()">Riprova</button></p></div>`;
+const vErroreAvvio = (e) => `<h1>L'app non riesce a partire</h1><div class="card"><p>Chiudi tutte le schede di Safari con questa app e riprova.</p><p class="mut">Dettaglio per Riccardo: ${esc(e?.message || e)}</p><p><a class="btn pri" href="./">Riprova</a></p></div>`;
 (async () => {
   g.db.onBlocked = () => { if (!window.__ndAvviata) $app.innerHTML = vAttesa(); };
   try { await g.init(); } catch (e) { console.error(e); $app.innerHTML = vErroreAvvio(e); return; }
+  caches?.keys?.().then((k) => { S.versione = (k.find((x) => x.startsWith("nd-gest-")) || "").replace("nd-gest-", "versione "); }).catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist().then((v) => { S.persisted = v; }).catch(() => {});
   window.addEventListener("online", () => ab.run().then(() => S.view === "home" && g.user && render()).catch(() => {}));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") ab.run().catch(() => {}); });

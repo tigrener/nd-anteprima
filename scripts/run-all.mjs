@@ -20,7 +20,7 @@ const node = process.execPath;
 await esegui("Controllo del codice (ESLint)", node, ["node_modules/eslint/bin/eslint.js", "src", "c", "tests", "scripts", "sw.js", "eslint.config.mjs"]);
 await esegui("Audit del progetto", node, ["scripts/audit.mjs"]);
 await esegui("Prove sulla logica e sul backup", node, ["--test", ...fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.endsWith(".test.mjs") && !(veloce && /fuzz|audit/.test(f))).map((f) => "tests/" + f)]);
-const browser = ["qr-link", "cliente", "online", "admin", "coupon-ipad", "e2e", "catalogo", "backup-e2e", "accessi", "azioni", "bozza", "azzera", "schede", "offline", "migrazione", "blocco", "accessibilita"];
+const browser = ["qr-link", "cliente", "online", "admin", "coupon-ipad", "csp", "diagnostica", "e2e", "catalogo", "backup-e2e", "accessi", "azioni", "bozza", "azzera", "schede", "offline", "migrazione", "blocco", "accessibilita"];
 for (const t of browser) await esegui(`Browser Chrome · ${t}`, node, [`tests/${t}.mjs`]);
 await esegui("Regole di sicurezza (emulatore Firestore)", node, ["scripts/regole.mjs"], {}, true);
 await esegui("Browser Chrome · scansione QR", node, ["tests/scan.mjs"]);

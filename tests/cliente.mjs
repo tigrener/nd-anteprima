@@ -28,7 +28,7 @@ function finto(seed = {}) {
   return { docs, log, handler, set: (x) => { modo = x; } };
 }
 async function pagina(srv, w = 390, extra = {}) {
-  const ctx = await b.newContext({ viewport: { width: w, height: 800 }, ...extra }); await ctx.addInitScript(() => { window.__ND_CFG = { projectId: "p", apiKey: "K" }; });
+  const ctx = await b.newContext({ viewport: { width: w, height: 800 }, bypassCSP: true, ...extra }); await ctx.addInitScript(() => { window.__ND_CFG = { projectId: "p", apiKey: "K" }; });
   await ctx.route(/googleapis\.com/, srv.handler); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.errs = errs; return { ctx, p };
 }
 const testo = (p) => p.locator("main").innerText();

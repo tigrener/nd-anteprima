@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -9,15 +10,28 @@
 <meta name="theme-color" content="#14122b">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="description" content="Night and Day Claudi: gestionale per punti, buoni con QR, catalogo premi e inventario. Funziona anche senza internet.">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/core.js">
+<link rel="modulepreload" href="src/db.js">
+<link rel="modulepreload" href="src/backup.js">
+<link rel="modulepreload" href="src/link.js">
+<link rel="modulepreload" href="src/lettere.js">
+<link rel="modulepreload" href="src/online.js">
+<link rel="modulepreload" href="src/cloud.js">
+<link rel="modulepreload" href="src/sync.js">
+<link rel="modulepreload" href="src/pubblico.js">
+<link rel="modulepreload" href="src/vendor/qrcode.mjs">
 <title>Night and Day Claudi — Gestionale</title>
 <meta name="claude:search" content="Gestionale per un'attrazione itinerante di giochi a premi: punti dei clienti, buoni con QR Code, catalogo premi e inventario. Pensato per iPad con pulsanti grandi, funziona anche senza internet. Questa è una copia di lavoro del codice, non l'app da usare.">
 </head>
 <body>
-<div id="app" aria-live="polite"><p style="padding:24px;color:#b6b3dd">Caricamento…</p></div>
+<main id="app" aria-live="polite"><p style="padding:24px;color:#b6b3dd">Caricamento…</p></main>
 <div id="toast" role="status"></div>
 <input type="file" id="rf" accept=".json,application/json" hidden> <!-- fuori da #app: non sparisce quando la pagina si aggiorna -->
-<script>setTimeout(function () { if (!window.__ndAvviata && !document.querySelector("#app h1")) document.getElementById("app").innerHTML = "<h1 style='padding:16px'>L'app non è partita</h1><p style='padding:0 16px;font-size:18px'>Chiudi le altre schede di Safari con questa app e ricarica la pagina. I dati non sono stati toccati.</p>"; }, 6000);</script>
+<script src="src/avvio.js"></script>
 <script src="src/vendor/jsQR.js"></script>
 <script type="module" src="src/app.js"></script>
 </body>

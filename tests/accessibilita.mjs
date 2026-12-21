@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 const req = createRequire(import.meta.url), _pw = req("playwright"), devices = _pw.devices, engine = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium;
 const axePath = req.resolve("axe-core/axe.min.js"), INDIRIZZO = "http://localhost:8765/", strict = process.argv.includes("--strict");
-const b = await engine.launch(); const ctx = await b.newContext({ ...devices["iPad (gen 7)"] }); const p = await ctx.newPage();
+const b = await engine.launch(); const ctx = await b.newContext({ ...devices["iPad (gen 7)"], bypassCSP: true }); const p = await ctx.newPage();
 const home = async () => { while (await p.locator("text=‹ Indietro").count()) await p.click("text=‹ Indietro"); };
 const risultati = [];
 async function controlla(nome) {
