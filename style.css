@@ -36,7 +36,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--red2);outline-of
 label{display:block;margin:14px 0 6px;color:var(--mut);font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
 .pts{font-size:34px;font-weight:800;color:var(--red2);letter-spacing:-.02em}.eur{color:var(--mut);font-size:14px}
 .tag{display:inline-block;padding:3px 11px;border-radius:99px;font-size:13px;font-weight:700;background:var(--card2);border:1px solid var(--line);color:var(--tx)}
-.tag.ok{background:rgba(53,196,124,.14);border-color:rgba(53,196,124,.4);color:var(--ok)}.tag.bad{background:rgba(255,107,115,.14);border-color:rgba(255,107,115,.4);color:var(--bad)}.tag.y{background:rgba(242,169,59,.14);border-color:rgba(242,169,59,.4);color:var(--warn)}
+.tag.ok{background:rgba(53,196,124,.14);border-color:rgba(53,196,124,.4);color:var(--ok)}.tag.bad{background:rgba(255,107,115,.14);border-color:rgba(255,107,115,.4);color:var(--bad)}.tag.y{background:var(--warn);border-color:var(--warn);color:#1a1000}.tag.gr{font-size:16px;padding:6px 14px;font-weight:800}
 .mut{color:var(--mut)}.err{background:rgba(255,107,115,.12);border:1px solid rgba(255,107,115,.45);border-left:4px solid var(--bad);color:var(--tx);border-radius:var(--r2);padding:12px 14px;margin:10px 0;font-weight:600}
 .pin{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:340px;margin:12px auto}
 .pin .btn{min-height:70px;font-size:28px;font-weight:600}.dots{text-align:center;font-size:34px;letter-spacing:10px;min-height:48px;color:var(--red2)}

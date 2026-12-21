@@ -27,6 +27,10 @@ for (const [nome, vp] of [["iPad", { width: 1180, height: 820 }], ["iPhone", { w
   await p.fill(".modal [name=nota]", "sabato sera"); assert.ok(await conferma.isEnabled());
   await conferma.click(); await p.waitForSelector("text=somma dei riquadri aperti");
   const r = await p.evaluate(() => window.__g.data.riquadri.at(-1)); assert.equal(r.iniziale, 1350); assert.equal(r.fish, 1); assert.equal(r.nota, "sabato sera"); ok(`${nome}: confermato: 1.350 punti, 1 buono omaggio, nota salvata (calcoli invariati)`);
+  // i buoni gialli devono VEDERSI subito dopo la registrazione: etichetta gialla piena accanto ai punti e nell'intestazione del cliente
+  const giallo = p.locator(".card.sub .tag.y.gr").first(); await giallo.waitFor(); assert.match(await giallo.innerText(), /1/); const bb = await giallo.boundingBox(); assert.ok(bb && bb.width > 40 && bb.height > 20, "etichetta gialla troppo piccola");
+  const sfondo = await giallo.evaluate((e) => getComputedStyle(e).backgroundColor); assert.match(sfondo, /^rgb\(242, 169, 59\)$/, "l'etichetta gialla deve essere gialla piena: " + sfondo); ok(`${nome}: buoni gialli ben visibili dopo la registrazione (etichetta gialla piena sul riquadro)`);
+  const testa = p.locator(".card:not(.sub) .tag.y.gr").first(); assert.match(await testa.innerText(), /1/); ok(`${nome}: buoni gialli totali anche nell'intestazione del cliente`);
   // inserimento da campo (come prima) e annullamento
   while (await p.locator("text=‹ Indietro").count()) await p.click("text=‹ Indietro"); await p.click(".big:has-text('Nuovo accumulo')"); await p.click("[data-act=addriq] >> nth=0"); await p.waitForSelector(".modal .kp"); await p.fill(".modal [name=punti]", "24000"); assert.equal(await tot(), "24.000"); await q(500); assert.equal(await tot(), "24.500");
   await p.click('.modal [data-x="0"]'); await p.waitForSelector(".modal", { state: "detached" }); assert.equal(await p.evaluate(() => window.__g.data.riquadri.length), 1); ok(`${nome}: Annulla non registra nulla`);
