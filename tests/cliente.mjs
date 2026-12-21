@@ -90,7 +90,7 @@ srv = finto({ [`buoni/${K}`]: F({ punti: 1, stato: "disponibile", emesso: 1, sca
 await p.goto(`${BASE}c/#b=${COD}`); await p.waitForSelector("text=connessione a Internet"); ok("senza rete: messaggio chiaro"); await ctx.close();
 
 // servizio non configurato
-{ const c2 = await b.newContext({ viewport: { width: 390, height: 800 } }); const p2 = await c2.newPage(); await p2.goto(`${BASE}c/#b=${COD}`); await p2.waitForSelector("text=non ancora attivo"); ok("senza configurazione: 'servizio non ancora attivo'"); await c2.close(); }
+{ const c2 = await b.newContext({ viewport: { width: 390, height: 800 } }); await c2.addInitScript(() => { window.__ND_CFG = { projectId: "DA-COMPILARE", apiKey: "DA-COMPILARE" }; }); const p2 = await c2.newPage(); await p2.goto(`${BASE}c/#b=${COD}`); await p2.waitForSelector("text=non ancora attivo"); ok("senza configurazione: 'servizio non ancora attivo'"); await c2.close(); }
 
 // (h) 360 px: niente scorrimento orizzontale e accessibilità
 srv = finto({ [`buoni/${K}`]: F({ punti: 24000, stato: "disponibile", emesso: 1, scade: null }), ...premi }); ({ ctx, p } = await pagina(srv, 360));
