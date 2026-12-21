@@ -53,7 +53,9 @@ async function delDoc(path) { await call(`${FS()}/${path}`, { method: "DELETE", 
 const STATO = { disponibile: ["Valido", "v"], utilizzato: ["Già utilizzato", "u"], annullato: ["Annullato", "x"], scaduto: ["Scaduto", "x"] };
 const DISP = { disponibile: "Disponibile", ultimi: "Ultimi pezzi", esaurito: "Esaurito" };
 const tag = (st) => { const [t, c] = STATO[st] || [st, ""]; return h("span", { class: "tag " + c }, t); };
-const errBox = (e) => h("div", { class: "err", role: "alert" }, msg(e));
+function riparti() { setSess(null); for (const k of ["nd_c_pend", "nd_c_key"]) LS.removeItem(k); location.href = location.pathname + location.hash; }
+// errore normale: messaggio. Errore di permesso: spesso l'accesso salvato non vale più (conto cancellato): serve un modo per ripartire
+const errBox = (e) => (e?.code === "permesso" ? h("div", {}, h("div", { class: "err", role: "alert" }, msg(e)), h("button", { class: "sec", onclick: riparti }, "Esci e riprova")) : h("div", { class: "err", role: "alert" }, msg(e)));
 
 // ---------- schermate ----------
 function nonAttivo() { show(h("div", { class: "card" }, h("h1", {}, "Servizio non ancora attivo"), h("p", {}, "L'area clienti sarà disponibile a breve. Intanto, vieni a trovarci in giostra!"))); }

@@ -79,3 +79,9 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 - iPad: scansione del QR del coupon (valido/non valido con motivo, nome del cliente), uso atomico una sola volta, anche senza Internet; l'uso arriva online da solo.
 - Provato: logica (concorrenza tra finestre), sincronizzazione, scansione con fotocamera finta, pagina cliente (QR decodificato, 360 px, axe), pagina gestione, regole con emulatore (56 controlli), tutto su Chrome e Safari/WebKit.
 - Prima dell'uso: ripubblicare le regole in Firebase (guida in docs/FIDELIZZAZIONE.md), poi pubblicare l'app (serve conferma). Non provato su iPad/telefoni veri.
+
+## Prova sul campo con iPad vero (21/12/2026) — coupon e fidelizzazione
+- **Provato dal vivo su iPad vero** (installato sulla Home): collegamento al servizio, buono emesso, iscrizione di un cliente dal computer con email vera, conto con buono e coupon, **fotocamera dell'iPad che legge il QR del coupon dallo schermo del computer**, "COUPON VALIDO" con nome del cliente, uso del coupon, rifiuto del secondo uso, coupon "Già usato" sul conto del cliente.
+- Problemi incontrati e risolti: password dell'operatore diversa da quella scritta (rifatta, nuovo UID nelle regole, regole ripubblicate); accesso vecchio salvato nel browser dopo la cancellazione di un utente → ora la pagina cliente mostra "Esci e riprova" (da pubblicare).
+- Ancora NON provato: iPhone/Android del cliente che scansionano il QR del buono con la fotocamera nativa, stampante termica, informativa privacy verificata, dati veri (premi con punti).
+- Dati di prova da pulire prima dell'uso vero: cliente "Prova Riccardo", buono e coupon di prova (Rimuovi + Azzera sull'iPad, elimina coupon dalla pagina di gestione, utente cliente di prova in Firebase).

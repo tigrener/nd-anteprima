@@ -15,6 +15,7 @@ function finto(seed = {}) {
     const u = new URL(route.request().url()), m = route.request().method(), body = route.request().postData() || "";
     const j = (o, s = 200) => route.fulfill({ status: s, contentType: "application/json", headers: CORS, body: JSON.stringify(o) });
     if (m === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (modo === "403" && !u.host.startsWith("identitytoolkit")) return j({ error: { status: "PERMISSION_DENIED" } }, 403);
     if (modo === "429") return j({ error: { status: "RESOURCE_EXHAUSTED" } }, 429);
     if (u.host.startsWith("identitytoolkit")) { if (u.pathname.includes("sendOobCode")) { log.mail++; return j({ email: "x" }); } return j({ localId: "u1", idToken: "T", refreshToken: "R", expiresIn: "3600", email: JSON.parse(body).email }); }
     const p = decodeURIComponent(u.pathname.split("/documents/")[1] || "");
@@ -106,6 +107,12 @@ await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelecto
   await p.click("text=Attiva le offerte"); await p.waitForSelector("text=I tuoi coupon"); assert.equal(srv.docs.get("profili/u1").fields.consensoOfferte.booleanValue, true); ok("consenso riattivato dal cliente");
   assert.deepEqual(p.errs, []); await ctx.close();
 }
+
+// accesso vecchio (utente cancellato): il cliente ha un pulsante per ripartire, non un vicolo cieco
+srv = finto(); srv.set("403"); ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/`);
+await p.evaluate(() => localStorage.setItem("nd_c_sess", JSON.stringify({ uid: "uVecchio", email: "m@example.it", idToken: "T", refreshToken: "R", exp: Date.now() + 3600000 })));
+await p.goto(`${BASE}c/`); await p.waitForSelector("text=Esci e riprova"); await p.click("text=Esci e riprova"); await p.waitForSelector("text=Entra nel tuo conto");
+assert.equal(await p.evaluate(() => localStorage.getItem("nd_c_sess")), null); ok("accesso non più valido: pulsante 'Esci e riprova' e si riparte da capo"); await ctx.close();
 
 // (e) link aperto su un altro telefono: chiede l'email
 srv = finto(); ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelector("text=Conferma la tua email"); ok("link su telefono diverso: chiede di riscrivere l'email"); await ctx.close();
