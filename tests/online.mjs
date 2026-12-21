@@ -34,6 +34,7 @@ const cod = (await p.textContent(".code")).trim();
 await p.evaluate(() => window.__g.addPrize({ nome: "Peluche", descrizione: "", categoria: "", punti: 5000, qta: 10, minimo: 2 }));
 await p.goto(BASE); await p.click("[data-act=pickuser]"); for (const d of "1234") await p.click(`[data-act=digit][data-d="${d}"]`); await p.click("[data-act=digit][data-d=OK]");
 await p.click("[data-go=online]"); await p.waitForSelector("form[data-form=online]");
+assert.equal(await p.inputValue("[name=projectId]"), "nd-fidelizzazione"); assert.match(await p.inputValue("[name=apiKey]"), /^AIza/); assert.equal(await p.inputValue("[name=email]"), ""); ok("nome progetto e chiave già precompilati; email e password vuote");
 // (b) dati sbagliati
 await p.fill("[name=projectId]", "p1"); await p.fill("[name=apiKey]", "K"); await p.fill("[name=email]", "op@example.it"); await p.fill("[name=password]", "sbagliata");
 await p.click("form[data-form=online] .pri"); await p.waitForSelector("text=controlla email e password"); ok("dati sbagliati: messaggio semplice, nessun blocco");

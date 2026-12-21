@@ -28,7 +28,7 @@ const app = read("src/app.js"), core = read("src/core.js"), sw = read("sw.js"), 
   const hits = [];
   for (const f of files.filter((x) => isText(x) && !x.startsWith("src/vendor/") && !x.startsWith("data/"))) {
     const t = read(f);
-    t.split("\n").forEach((line, i) => { for (const [n, re] of pats) if (re.test(line) && !(f === "c/config.js" && /apiKey/.test(line) && ["chiave Google API", "segreto assegnato"].includes(n)) && !(f.startsWith("tests/") && /PROVA|CODICE|SEGRETO|FINT|SBAGLIATO|FAKE|TEST/i.test(line))) hits.push(`${f}:${i + 1} (${n})`); });
+    t.split("\n").forEach((line, i) => { for (const [n, re] of pats) if (re.test(line) && !((f === "c/config.js" || f === "src/pubblico.js") && /apiKey/.test(line) && ["chiave Google API", "segreto assegnato"].includes(n)) && !(f.startsWith("tests/") && /PROVA|CODICE|SEGRETO|FINT|SBAGLIATO|FAKE|TEST/i.test(line))) hits.push(`${f}:${i + 1} (${n})`); });
   }
   const real = hits.filter((h) => !h.startsWith("tests/")), inTests = hits.filter((h) => h.startsWith("tests/"));
   if (real.length) add("ERRORE", "segreti", "Possibili segreti nel codice pubblico", real);

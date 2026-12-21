@@ -38,11 +38,11 @@ Questa guida serve per attivare il **conto cliente sul telefono**. Si fa **una v
 1. Icona **ingranaggio → Impostazioni progetto → Generale.**
 2. Copia **ID progetto** (es. `nd-fidelizzazione-ab12c`).
 3. In fondo, **Le tue app → Web (`</>`)** → nome `cliente` → **Registra app**. Compare un blocco di codice: copia il valore di **`apiKey`**.
-4. Manda a Claude (qui in chat) **ID progetto** e **apiKey**: li scrive in `c/config.js`.
+4. Manda a Claude (qui in chat) **ID progetto** e **apiKey**: li scrive in `src/pubblico.js` (usato dalla pagina clienti e dall'iPad).
 
 ## Passo 7 — Collega l'iPad
 1. Sull'iPad: **⚙️/🌐 Clienti online** (solo amministratore).
-2. Inserisci: nome del progetto (ID progetto), chiave pubblica (apiKey), email e password dell'operatore → **Salva e prova il collegamento**.
+2. Nome del progetto e chiave pubblica sono **già scritti**. Inserisci solo **email e password dell'operatore** → **Salva e prova il collegamento**.
 3. Deve comparire "Collegamento riuscito ✅" e poi "Aggiornato alle …".
 Questi dati restano **solo sull'iPad** (non vanno nei backup).
 

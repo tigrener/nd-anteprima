@@ -2,13 +2,14 @@
 // Le credenziali restano SOLO su questo dispositivo (localStorage), mai nei dati del gestionale: quindi mai in backup, export o Drive.
 import { CloudClient } from "./cloud.js";
 import { SyncEngine } from "./sync.js";
+import PUBBLICO from "./pubblico.js";
 
 const KEYS = ["projectId", "apiKey", "email", "password"];
 export class Online {
   constructor(g, { storage = localStorage, makeCloud = (c) => new CloudClient(c), intervalMs = 120000, debounceMs = 15000 } = {}) {
     Object.assign(this, { g, storage, makeCloud, intervalMs, debounceMs }); this.engine = null; this.timer = null; this.deb = null; this.onUpdate = null;
   }
-  get cfg() { return Object.fromEntries(KEYS.map((k) => [k, this.storage.getItem("nd_fid_" + k) || ""])); }
+  get cfg() { return Object.fromEntries(KEYS.map((k) => [k, this.storage.getItem("nd_fid_" + k) || PUBBLICO[k] || ""])); } // projectId e apiKey sono già precompilati (pubblici)
   get configured() { return KEYS.every((k) => this.cfg[k]); }
   setCfg(c) { for (const k of KEYS) this.storage.setItem("nd_fid_" + k, String(c[k] ?? "").trim()); this.engine = null; }
   clearCfg() { for (const k of KEYS) this.storage.removeItem("nd_fid_" + k); this.engine = null; }

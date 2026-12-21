@@ -100,10 +100,10 @@ test("UID reale dell'operatore scritto nelle regole del repository pubblico → 
   const r = mutate("firebase/firestore.rules", (s) => s.replace('function operatore() { return request.auth != null && request.auth.uid == "__OPERATORE_UID__"; }', 'function operatore() { return request.auth != null && request.auth.uid == "AbC123RealUid"; }'));
   assert.equal(r.code, 1); assert.match(r.out, /\[regole\]/);
 });
-test("chiave API Google in src/app.js → ERRORE, ma l'apiKey web di Firebase in c/config.js è ammessa", () => {
+test("chiave API Google in src/app.js → ERRORE, ma l'apiKey web di Firebase in src/pubblico.js è ammessa", () => {
   const chiave = "AIza" + "x".repeat(35);
   assert.equal(mutate("src/app.js", (s) => s + `\nconst k = "${chiave}";\n`).code, 1);
-  const r = mutate("c/config.js", (s) => s.replace('apiKey: "DA-COMPILARE"', `apiKey: "${chiave}"`));
+  const r = mutate("src/pubblico.js", (s) => s.replace(/apiKey: "[^"]+"/, `apiKey: "${chiave}"`));
   assert.equal(r.code, 0, r.out);
 });
 test("email dentro c/config.js → ERRORE", () => {
