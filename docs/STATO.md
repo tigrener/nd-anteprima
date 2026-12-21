@@ -73,3 +73,9 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 - iPhone azzerato ("Azzera i dati di prova"); servizio online ripulito: Firestore vuoto, rimosso l'utente cliente di prova. Resta in Firebase solo l'utente operatore `ipad@esempio.test` (UID usato nelle regole).
 - Pubblicata anche la correzione "punti da inserire" per le bozze nell'inventario (cache nd-gest-v19).
 - Prossimi passi: iPad vero, premi veri, informativa privacy verificata da un consulente, fase 2 (coupon).
+
+## Fase 2 — Coupon (costruita su ramo `coupon-fase2`, NON ancora in produzione)
+- Coupon: titolo, testo, date, un uso per cliente. Creati dalla pagina `c/admin.html` (computer e iPad, con le credenziali dell'operatore). Visibili solo agli iscritti con consenso alle offerte (che il cliente può attivare/ritirare dal suo conto; l'iPad lo viene a sapere entro 30 minuti o con "Sincronizza ora").
+- iPad: scansione del QR del coupon (valido/non valido con motivo, nome del cliente), uso atomico una sola volta, anche senza Internet; l'uso arriva online da solo.
+- Provato: logica (concorrenza tra finestre), sincronizzazione, scansione con fotocamera finta, pagina cliente (QR decodificato, 360 px, axe), pagina gestione, regole con emulatore (56 controlli), tutto su Chrome e Safari/WebKit.
+- Prima dell'uso: ripubblicare le regole in Firebase (guida in docs/FIDELIZZAZIONE.md), poi pubblicare l'app (serve conferma). Non provato su iPad/telefoni veri.
