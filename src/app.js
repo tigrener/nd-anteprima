@@ -2,6 +2,7 @@ import { Gestionale, AppError, BANDS, parsePrizeLines } from "./core.js";
 import { IdbDb } from "./db.js";
 import { AutoBackup, IdbSnapStore } from "./backup.js";
 import qrcode from "./vendor/qrcode.mjs";
+import { voucherUrl as vUrl, parseVoucherCode } from "./link.js";
 import { inLettere } from "./lettere.js";
 
 const g = new Gestionale(new IdbDb());
@@ -21,6 +22,7 @@ const dt = (ts) => new Date(ts).toLocaleString("it-IT", { dateStyle: "short", ti
 const qrSvg = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(); let d = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 3},${r + 3}h1v1h-1z`;
   return `<svg class="qr" viewBox="0 0 ${n + 6} ${n + 6}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
+const voucherUrl = (c) => vUrl(c, location.href);
 const ago = (ts) => { if (!ts) return "mai"; const m = Math.round((Date.now() - ts) / 60000); return m < 2 ? "adesso" : m < 60 ? `${m} minuti fa` : m < 1440 ? `${Math.round(m / 60)} ore fa` : `${Math.round(m / 1440)} giorni fa`; };
 function bkBanner() {
   const st = ab.status(), age = ab.safeAge();
@@ -143,15 +145,15 @@ function vBuono() {
   const v = g.data.vouchers.find((x) => x.id === S.p.id); if (!v) return top("Buono") + "<p>Buono non trovato.</p>";
   const canCancel = g.user.ruolo === "admin" && v.stato === "disponibile";
   return `${top("Buono premio", "clienti")}<div class="card" style="text-align:center"><div class="eur">${esc(g.settings.nomeAttivita)}</div><div class="pts" style="font-size:56px">${fmt(v.punti)} punti</div>
-  <div class="qrbox">${qrSvg(v.codice)}</div><p class="code">${esc(v.codice)}</p><p>${statusTag(v)}</p><p class="mut">Emesso: ${dt(v.emesso)}${v.scade ? " · Scade: " + dt(v.scade) : ""}${v.usato ? `<br>Utilizzato: ${dt(v.usato)} (${esc(v.usatoDa)})` : ""}${v.motivo ? `<br>${esc(v.motivo)}` : ""}</p>
+  <div class="qrbox">${qrSvg(voucherUrl(v.codice))}</div><p class="code">${esc(v.codice)}</p><p>${statusTag(v)}</p><p class="mut">Emesso: ${dt(v.emesso)}${v.scade ? " · Scade: " + dt(v.scade) : ""}${v.usato ? `<br>Utilizzato: ${dt(v.usato)} (${esc(v.usatoDa)})` : ""}${v.motivo ? `<br>${esc(v.motivo)}` : ""}</p>
   <div class="row" style="justify-content:center"><button class="btn pri" data-act="print">🖨️ Stampa / PDF</button>${v.stato === "disponibile" ? `<button class="btn ok" data-act="redeem" data-code="${esc(v.codice)}">✅ Convalida ora</button>` : ""}${canCancel ? `<button class="btn bad" data-act="cancelv" data-id="${v.id}">Annulla buono</button>` : ""}</div>
   <p class="mut" style="font-size:14px">Stampa termica diretta: la sceglieremo insieme alla stampante. Intanto si può stampare con la stampa normale o salvare in PDF.</p></div>
   <div class="tk"><div class="ticket"><div class="tf">
    <div class="tl"><img src="assets/logo-termica.png" alt=""></div>
    <div class="tm"><div class="tn">NIGHT AND DAY</div><div class="ts">di Berto e Riki Claudi</div>${g.settings.emailBuono ? `<div class="te">${esc(g.settings.emailBuono)}</div>` : ""}
     <div class="tbox"><span class="tv">${fmt(v.punti)}</span><span class="tpl">PUNTI</span></div><div class="tbox tw">${esc(inLettere(v.punti))}</div></div>
-   <div class="tr">${qrSvg(v.codice)}<div class="c">${esc(v.codice)}</div></div></div>
-   <div class="tx">${esc(g.settings.testoBuono || "")}${v.scade ? " · Scade " + dt(v.scade) : ""}</div></div></div></div>`;
+   <div class="tr">${qrSvg(voucherUrl(v.codice))}<div class="c">${esc(v.codice)}</div></div></div>
+   <div class="tx"><div>${esc(g.settings.testoBuono || "")}${v.scade ? " · Scade " + dt(v.scade) : ""}</div><div class="ti">${esc(g.settings.testoInvito)}</div></div></div></div></div>`;
 }
 function vConvalida() {
   return `${top("Convalida buono")}<div class="card"><label>Codice del buono (es. ND-ABCD-EFGH)</label><input id="code" autocapitalize="characters" autocomplete="off" placeholder="ND-····-····" style="font-size:26px;text-transform:uppercase">
@@ -213,7 +215,7 @@ async function startScan() {
   tick();
 }
 async function onScan(code) {
-  let res; try { await g.refresh(); const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
+  let res; try { await g.refresh(); code = parseVoucherCode(code); const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
   navigator.vibrate?.(60);
   go("scan", { res });
 }
@@ -370,7 +372,7 @@ const ACT = {
   print: () => window.print(),
   cancelv: async (d) => { const v = await ask("Annulla buono", [{ name: "motivo", label: "Motivo obbligatorio" }], "Annulla buono", "I punti tornano nel riquadro."); if (!v) return; if ((await run(() => g.cancelVoucher(d.id, v.motivo))) !== undefined) { toast("Buono annullato"); render(); } },
   redeem: async (d) => {
-    const code = d.code === "#" ? document.getElementById("code").value : d.code; if (!code.trim()) return toast("Scrivi il codice", true);
+    const code = parseVoucherCode(d.code === "#" ? document.getElementById("code").value : d.code); if (!code.trim()) return toast("Scrivi il codice", true);
     await g.refresh(); const v0 = g.findVoucher(code);
     if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
     try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }

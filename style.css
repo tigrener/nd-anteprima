@@ -38,7 +38,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 6px;b
 /* ---- tagliandino orizzontale (150 x 55 mm), bianco e nero ---- */
 .tk{container-type:inline-size;width:100%;max-width:900px;margin:14px auto;background:#fff;color:#000;border-radius:6px;overflow:hidden;font-family:Georgia,"Times New Roman",serif}
 .ticket{position:relative;aspect-ratio:150/55;padding:1.6cqw;background:#fff;box-sizing:border-box}
-.tf{position:absolute;inset:1.4cqw;border:.9cqw double #000;border-radius:1cqw;box-sizing:border-box;display:grid;grid-template-columns:20cqw 1fr 26cqw;gap:1.4cqw;align-items:center;padding:1cqw 2cqw 5.2cqw}
+.tf{position:absolute;inset:1.4cqw;border:.9cqw double #000;border-radius:1cqw;box-sizing:border-box;display:grid;grid-template-columns:20cqw 1fr 26cqw;gap:1.4cqw;align-items:center;padding:1cqw 2cqw 9cqw}
 .tf::before{content:"";position:absolute;inset:.5cqw;border:.25cqw solid #000;border-radius:.6cqw;pointer-events:none}
 .tl{text-align:center}.tl img{width:19cqw;height:auto;display:block;margin:0 auto}
 .tno{font:700 2.2cqw ui-monospace,Menlo,monospace;margin-top:.6cqw}
@@ -48,7 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 6px;b
 .tv{font:900 6.4cqw/1.05 Arial,sans-serif}.tpl{font:900 2.4cqw Arial,sans-serif;letter-spacing:.3cqw}
 .tbox.tw{display:block;font:italic 1.7cqw/1.25 Georgia,serif;overflow-wrap:anywhere;padding:.3cqw .8cqw}
 .tr{text-align:center}.tr .qr{width:21cqw;height:21cqw;display:block;margin:0 auto}.tr .c{font:700 2.3cqw ui-monospace,Menlo,monospace;letter-spacing:.1cqw;margin-top:.5cqw}
-.tx{position:absolute;left:3.4cqw;right:3.4cqw;bottom:2.1cqw;text-align:center;font:600 1.7cqw Arial,sans-serif}
+.tx{position:absolute;left:3.4cqw;right:3.4cqw;bottom:3.4cqw;text-align:center;font:600 1.6cqw Arial,sans-serif}.tx .ti{font-weight:700;margin-top:.3cqw}
 @media print{
   @page{size:150mm 55mm;margin:0}
   html,body{background:#fff!important;margin:0}

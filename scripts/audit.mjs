@@ -68,7 +68,7 @@ function fnBody(src, name) {
   else if (/fish|omaggio|giall|euro|€|saldo|\.fish|omaggi/i.test(tk)) add("ERRORE", "tagliandino", "Il tagliandino stampato contiene dati interni (omaggi/euro)", [tk.match(/fish|omaggio|giall|euro|€|saldo|omaggi/i)[0]]);
   else add("OK", "tagliandino", "Il tagliandino stampato non contiene omaggi, euro o dati interni");
   const qr = [...app.matchAll(/qrSvg\(([^)]*)\)/g)].map((m) => m[1]).filter((x) => x && !/^text$/.test(x));
-  if (qr.some((x) => !/^v\.codice$/.test(x.trim()))) add("ERRORE", "qr-contenuto", "Il QR contiene altro oltre al codice del buono", qr); else add("OK", "qr-contenuto", "Il QR contiene solo il codice del buono");
+  if (qr.some((x) => !/^(v\.codice|voucherUrl\(v\.codice\))$/.test(x.trim()))) add("ERRORE", "qr-contenuto", "Il QR contiene altro oltre al codice del buono", qr); else add("OK", "qr-contenuto", "Il QR contiene solo il link con il codice del buono");
   // il record del buono non deve mai portare dati interni
   const issue = (core.match(/async issueVoucher[\s\S]*?\n {2}}\n/) || [""])[0];
   if (/fish|omaggio/i.test(issue.split("this.#log")[0])) add("ERRORE", "buono-dati", "Il record del buono contiene dati sugli omaggi"); else add("OK", "buono-dati", "Il record del buono non contiene dati sugli omaggi");
