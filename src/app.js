@@ -5,6 +5,7 @@ import qrcode from "./vendor/qrcode.mjs";
 import { voucherUrl as vUrl, parseVoucherCode, parseCoupon } from "./link.js";
 import { inLettere } from "./lettere.js";
 import { Online } from "./online.js";
+import { ic } from "./icone.js";
 
 const g = new Gestionale(new IdbDb());
 const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per i test automatici)
@@ -30,8 +31,8 @@ const ago = (ts) => { if (!ts) return "mai"; const m = Math.round((Date.now() - 
 function bkBanner() {
   const st = ab.status(), age = ab.safeAge();
   const where = st.cloud ? "su Drive" : "in un file";
-  if (age > 86400000 && g.data.ledger.length > 0) return `<div class="err" style="margin:0 0 14px"><div class="row"><div>⚠️ <b>Nessun backup al sicuro${age === Infinity ? "" : " da " + ago(Date.now() - age).replace(" fa", "")}.</b> Se l'iPad si rompe, perdi tutto.${st.cloudError ? `<br><small>Drive: ${esc(st.cloudError)}</small>` : ""}</div><span class="sp"></span>${g.user.ruolo === "admin" ? `<button class="btn" data-act="${st.cloud ? "cloudnow" : "backup"}" style="background:#fff;color:#300">${st.cloud ? "☁️ Salva ora" : "💾 Salva ora"}</button>` : `<span>Avvisa l'amministratore</span>`}</div></div>`;
-  return `<div class="card sub" style="margin:0 0 14px;padding:10px 14px"><span class="mut">✅ Ultimo backup al sicuro ${where}: ${ago(Math.max(st.lastFile, st.lastCloud))}${st.pendingCloud && st.cloud ? " · modifiche in attesa di internet" : ""}</span></div>`;
+  if (age > 86400000 && g.data.ledger.length > 0) return `<div class="err" style="margin:0 0 14px"><div class="row"><div>${ic("alert")} <b>Nessun backup al sicuro${age === Infinity ? "" : " da " + ago(Date.now() - age).replace(" fa", "")}.</b> Se l'iPad si rompe, perdi tutto.${st.cloudError ? `<br><small>Drive: ${esc(st.cloudError)}</small>` : ""}</div><span class="sp"></span>${g.user.ruolo === "admin" ? `<button class="btn" data-act="${st.cloud ? "cloudnow" : "backup"}" style="background:#fff;color:#300">${st.cloud ? "Salva ora" : "Salva ora"}</button>` : `<span>Avvisa l'amministratore</span>`}</div></div>`;
+  return `<div class="card sub" style="margin:0 0 14px;padding:10px 14px"><span class="mut">${ic("check")} Ultimo backup al sicuro ${where}: ${ago(Math.max(st.lastFile, st.lastCloud))}${st.pendingCloud && st.cloud ? " · modifiche in attesa di internet" : ""}</span></div>`;
 }
 let idCampo = 0;
 /** collega ogni etichetta al suo campo (serve ai lettori vocali come VoiceOver) */
@@ -53,6 +54,32 @@ async function readPhoto(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 /** finestra con campi (testo, numero, menu, testo lungo, foto); ritorna i valori oppure null se annullata */
+/** Assegnazione punti: totale grande, pulsanti rapidi che SI SOMMANO al totale, tastierino per scrivere a mano, correzione e azzeramento. Stessi dati di prima: punti, buoni omaggio, nota. */
+function askPunti(titolo, chi) {
+  return new Promise((res) => {
+    const m = document.createElement("div"); m.className = "modal"; const RAPIDI = [100, 200, 500, 1000, 5000, 10000];
+    m.innerHTML = `<div><h2>${esc(titolo)}</h2>${chi ? `<p class="mut">${esc(chi)}</p>` : ""}<div class="kpwrap"><div>
+      <div class="total"><small>Totale punti</small><input name="punti" inputmode="none" autocomplete="off" aria-label="Totale punti" placeholder="0"></div>
+      <div class="quick">${RAPIDI.map((n) => `<button class="btn" data-q="${n}">+ ${fmt(n)}</button>`).join("")}</div>
+      <label>Buoni omaggio (gialli) in questa giocata — interno</label><div class="stepper"><button class="btn" data-st="-1" aria-label="Un buono omaggio in meno">${ic("minus")}</button><input name="fish" type="number" inputmode="numeric" value="0" aria-label="Buoni omaggio"><button class="btn" data-st="1" aria-label="Un buono omaggio in più">${ic("plus")}</button></div>
+      <label>Nota (facoltativa: es. sabato sera)</label><input name="nota" autocomplete="off"></div>
+      <div class="kp">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((n) => `<button class="btn" data-k="${n}">${n}</button>`).join("")}<button class="btn" data-k="C" aria-label="Azzera il totale">C</button><button class="btn" data-k="0">0</button><button class="btn" data-k="B" aria-label="Cancella l'ultima cifra">${ic("backspace")}</button></div></div>
+      <div class="row" style="margin-top:16px"><button class="btn ghost" data-x="0">Annulla</button><button class="btn" data-k="C">Azzera totale</button><span class="sp"></span><button class="btn pri" data-x="1" style="min-width:200px;min-height:60px;font-size:20px" disabled>${ic("check")} Conferma</button></div></div>`;
+    document.body.appendChild(m); collegaEtichette(m);
+    const tot = m.querySelector("[name=punti]"), fish = m.querySelector("[name=fish]"), ok = m.querySelector('[data-x="1"]');
+    const cifre = () => tot.value.replace(/\D/g, ""), mostra = (n) => { const v = String(n).replace(/\D/g, "").replace(/^0+/, "").slice(0, 9); tot.value = v ? fmt(v) : ""; ok.disabled = !v; };
+    tot.addEventListener("input", () => mostra(tot.value));
+    m.onclick = (e) => {
+      const b = e.target.closest("button"), x = b?.dataset.x;
+      if (b?.dataset.q) return mostra((Number(cifre()) || 0) + Number(b.dataset.q));
+      if (b?.dataset.k) { const k = b.dataset.k; return mostra(k === "C" ? "" : k === "B" ? cifre().slice(0, -1) : cifre() + k); }
+      if (b?.dataset.st) { fish.value = Math.max(0, (Number(fish.value) || 0) + Number(b.dataset.st)); return; }
+      if (x === undefined && e.target !== m) return;
+      const out = x === "1" ? { punti: cifre(), fish: fish.value, nota: m.querySelector("[name=nota]").value } : null;
+      if (x === "1" && !cifre()) return; m.remove(); res(out);
+    };
+  });
+}
 function ask(title, fields, ok = "Conferma", note = "") {
   return new Promise((res) => {
     let foto = "";
@@ -81,20 +108,20 @@ const top = (title, back = "home") => `<div class="top">${back ? `<button class=
 const err = () => (S.err ? `<div class="err">${esc(S.err)}</div>` : "");
 
 function vRecovery() {
-  return `<h1>🔑 Codice di recupero</h1><div class="card"><p><b>Scrivilo su un foglio</b> e tienilo al sicuro (non solo nel telefono). Serve se dimentichi il PIN dell'amministratore.</p>
+  return `<h1>${ic("key")} Codice di recupero</h1><div class="card"><p><b>Scrivilo su un foglio</b> e tienilo al sicuro (non solo nel telefono). Serve se dimentichi il PIN dell'amministratore.</p>
   <p class="code gold" style="text-align:center;font-size:30px;letter-spacing:2px;margin:18px 0">${esc(S.recovery.code)}</p>
-  <p class="mut">⚠️ <b>Non si può rivedere.</b> Se lo perdi e dimentichi il PIN, dovrai ripartire da un backup.</p>
-  <p><button class="btn pri" style="width:100%;min-height:64px;font-size:20px" data-act="ackrec">✅ Ho scritto il codice</button></p></div>`;
+  <p class="mut">${ic("alert")} <b>Non si può rivedere.</b> Se lo perdi e dimentichi il PIN, dovrai ripartire da un backup.</p>
+  <p><button class="btn pri" style="width:100%;min-height:64px;font-size:20px" data-act="ackrec">${ic("check")} Ho scritto il codice</button></p></div>`;
 }
 function vSetup() {
-  return `<h1>Benvenuto 👋</h1><div class="card"><p>Prima volta: crea l'<b>amministratore</b> (tu). Poi potrai aggiungere gli altri: ognuno sceglierà il suo PIN.</p>
+  return `<h1>Benvenuto </h1><div class="card"><p>Prima volta: crea l'<b>amministratore</b> (tu). Poi potrai aggiungere gli altri: ognuno sceglierà il suo PIN.</p>
   <form data-form="setup"><label>Il tuo nome</label><input name="nome" value="Riki" autocomplete="off"><label>Scegli un PIN (4-8 numeri)</label><input name="pin" type="password" inputmode="numeric" autocomplete="off"><label>Ripeti il PIN</label><input name="pin2" type="password" inputmode="numeric" autocomplete="off">
   ${err()}<p><button class="btn pri" style="width:100%">Crea e inizia</button></p></form></div>
-  <p style="text-align:center"><button class="btn ghost" data-act="restore">♻️ Ho già un backup: ripristina</button></p>`;
+  <p style="text-align:center"><button class="btn ghost" data-act="restore">${ic("refresh")} Ho già un backup: ripristina</button></p>`;
 }
 function vLogin() {
   const users = g.data.users.filter((u) => u.attivo);
-  if (!S.loginUser) return `<h1>${esc(g.settings.nomeAttivita)}</h1><p class="mut">Chi sei?</p><div class="users">${users.map((u) => `<button class="big" data-act="pickuser" data-id="${u.id}"><b>${esc(u.nome)}</b><span>${!u.pinHash ? "Primo accesso: scegli il PIN" : u.ruolo === "admin" ? "Amministratore" : "Operatore"}</span></button>`).join("")}</div><p style="text-align:center;margin-top:26px"><button class="btn ghost" data-act="forgot">🔑 Ho dimenticato il PIN</button></p>`;
+  if (!S.loginUser) return `<h1>${esc(g.settings.nomeAttivita)}</h1><p class="mut">Chi sei?</p><div class="users">${users.map((u) => `<button class="big" data-act="pickuser" data-id="${u.id}"><span class="ico">${ic("user")}</span><span class="bt"><b>${esc(u.nome)}</b><small>${!u.pinHash ? "Primo accesso: scegli il PIN" : u.ruolo === "admin" ? "Amministratore" : "Operatore"}</small></span></button>`).join("")}</div><p style="text-align:center;margin-top:26px"><button class="btn ghost" data-act="forgot">${ic("key")} Ho dimenticato il PIN</button></p>`;
   const u = users.find((x) => x.id === S.loginUser);
   return `<div class="top"><button class="btn sm ghost" data-act="pickuser" data-id="">‹ Cambia</button><div class="t">${esc(u?.nome)}</div></div><p class="dots">${"●".repeat(S.pin.length) || "&nbsp;"}</p>${err()}
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="btn" data-act="digit" data-d="${n}">${n}</button>`).join("")}<button class="btn" data-act="digit" data-d="C">C</button><button class="btn" data-act="digit" data-d="0">0</button><button class="btn pri" data-act="digit" data-d="OK">OK</button></div>`;
@@ -104,24 +131,24 @@ function vHome() {
   const isA = g.user.ruolo === "admin";
   const aperti = g.data.riquadri.filter((r) => r.stato === "aperto").length;
   const disp = g.data.vouchers.filter((v) => v.kind === "premio" && g.voucherStatus(v) === "disponibile").length;
-  const B = (v, t, s, cls = "", dis = false) => `<button class="big ${cls}" ${dis ? "disabled" : `data-go="${v}"`}><b>${t}</b><span>${s}</span></button>`;
+  const B = (v, icona, t, sub, cls = "", dis = false) => `<button class="big ${cls}" ${dis ? "disabled" : `data-go="${v}"`}><span class="ico">${ic(icona)}</span><span class="bt"><b>${t}</b><small>${sub}</small></span></button>`;
   return `${top(g.settings.nomeAttivita, "")}${bkBanner()}<div class="grid">
-  ${B("nuovo", "➕ Nuovo accumulo", "Aggiungi punti a un cliente")}
-  ${B("scan", "📷 Scansiona QR", "Vedi punti e omaggi del cliente", "gold")}
-  ${B("convalida", "⌨️ Scrivi il codice", "Se il QR non si legge")}
-  ${B("clienti", "👥 Punti e buoni", `${aperti} riquadri aperti · ${disp} buoni disponibili`)}
-  ${B("storico", "🕘 Storico operazioni", "Tutto quello che è stato fatto")}
-  ${B("catalogo", "🎁 Catalogo premi", `${g.listPrizes().length} premi`)}
-  ${B("inventario", "📦 Inventario", g.lowStock().length ? `⚠️ ${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
-  ${B("guida", "❓ Guida", "Come si usa, passo passo")}
-  ${isA ? B("online", "🌐 Clienti online", online.configured ? online.line() : "Conto sul telefono dei clienti") : ""}
-  ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>${notaOnline()}`;
+  ${B("nuovo", "plus", "Nuovo accumulo", "Aggiungi punti a un cliente", "pri")}
+  ${B("scan", "camera", "Scansiona QR", "Buoni e coupon dei clienti", "pri")}
+  ${B("convalida", "keyboard", "Scrivi il codice", "Se il QR non si legge")}
+  ${B("clienti", "users", "Punti e buoni", `${aperti} riquadri aperti · ${disp} buoni disponibili`)}
+  ${B("catalogo", "gift", "Catalogo premi", `${g.listPrizes().length} premi`)}
+  ${B("inventario", "box", "Inventario", g.lowStock().length ? `${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
+  ${B("storico", "clock", "Storico operazioni", "Tutto quello che è stato fatto")}
+  ${B("guida", "help", "Guida", "Come si usa, passo passo")}
+  ${isA ? B("online", "globe", "Clienti online", online.configured ? online.line() : "Conto sul telefono dei clienti") : ""}
+  ${isA ? B("impostazioni", "gear", "Impostazioni", "Utenti, backup, diagnostica") : ""}</div>${notaOnline()}`;
 }
 function vOnline() {
   const c = online.cfg, iscritti = g.data.customers.filter((x) => x.uid);
   const rich = online.status.richiesteNuove ? `<div class="card sub">⏳ ${online.status.richiesteNuove} nuova/e iscrizione/i in attesa: entra con il tuo PIN e tocca <b>Sincronizza ora</b>.</div>` : "";
   return `${top("Clienti online")}<div class="card"><h2>Stato</h2><p>${esc(online.line())}</p><p class="mut" style="font-size:14px">Il gestionale funziona sempre anche senza Internet: questo serve solo ai clienti per vedere punti e premi sul telefono.</p>
-   ${online.configured ? `<button class="btn pri" data-act="onsync">🔄 Sincronizza ora</button> <a class="btn ok" href="c/admin.html" target="_blank" rel="noopener">🎟️ Gestisci coupon</a>` : ""}</div>${rich}
+   ${online.configured ? `<button class="btn pri" data-act="onsync">${ic("refresh")} Sincronizza ora</button> <a class="btn ok" href="c/admin.html" target="_blank" rel="noopener">${ic("ticket")} Gestisci coupon</a>` : ""}</div>${rich}
   <div class="card"><h2>Clienti iscritti (${iscritti.length})</h2>${iscritti.length ? `<table>${iscritti.map((x) => `<tr><td><b>${esc(x.nome)}</b><br><span class="mut">${x.consensoOfferte ? "accetta le offerte" : "senza offerte"} · ${fmt(g.balance(x.id))} punti</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="onforget" data-id="${x.id}">Rimuovi</button></td></tr>`).join("")}</table>` : `<p class="mut">Ancora nessun iscritto.</p>`}</div>
   <div class="card"><h2>Collegamento al servizio gratuito</h2><p class="mut">Come ottenere questi dati: <b>docs/FIDELIZZAZIONE.md</b>. Restano solo su questo iPad.</p>
    <form data-form="online"><label>Nome del progetto</label><input name="projectId" value="${esc(c.projectId)}" autocomplete="off" autocapitalize="off"><label>Chiave pubblica (apiKey)</label><input name="apiKey" value="${esc(c.apiKey)}" autocomplete="off" autocapitalize="off"><label>Email dell'operatore</label><input name="email" type="email" value="${esc(c.email)}" autocomplete="off" autocapitalize="off"><label>Password dell'operatore</label><input name="password" type="password" value="${esc(c.password)}" autocomplete="off">
@@ -130,9 +157,9 @@ function vOnline() {
 function riqCard(r, canAdmin) {
   const v = r.voucherId ? g.data.vouchers.find((x) => x.id === r.voucherId) : null;
   const tag = { aperto: `<span class="tag ok">Aperto</span>`, convertito: `<span class="tag y">In buono</span>`, esaurito: `<span class="tag">Esaurito</span>` }[r.stato];
-  return `<div class="card sub"><div class="row"><div><div class="pts">${fmt(r.residuo)} <small class="eur">su ${fmt(r.iniziale)}</small></div><div class="mut">${dt(r.creato)}${r.nota ? " · " + esc(r.nota) : ""}${r.fish ? ` · <span class="tag y">🎁 ${r.fish} buoni omaggio</span>` : ""}</div></div><span class="sp"></span>${tag}</div>
+  return `<div class="card sub"><div class="row"><div><div class="pts">${fmt(r.residuo)} <small class="eur">su ${fmt(r.iniziale)}</small></div><div class="mut">${dt(r.creato)}${r.nota ? " · " + esc(r.nota) : ""}${r.fish ? ` · <span class="tag y">${ic("gift")} ${r.fish} buoni omaggio</span>` : ""}</div></div><span class="sp"></span>${tag}</div>
   ${v ? `<p>Buono <b>${esc(v.codice)}</b> — ${statusTag(v)}</p>` : ""}
-  <div class="row">${r.stato === "aperto" ? `<button class="btn ok" data-act="emetti" data-id="${r.id}">🎟️ Emetti buono</button><button class="btn" data-act="sottrai" data-id="${r.id}">➖ Sottrai punti</button>${canAdmin ? `<button class="btn ghost" data-act="correggi" data-id="${r.id}">✏️ Correggi</button>` : ""}` : ""}${canAdmin ? `<button class="btn ghost" data-act="setfish" data-id="${r.id}">🎁 Correggi omaggi</button>` : ""}
+  <div class="row">${r.stato === "aperto" ? `<button class="btn ok" data-act="emetti" data-id="${r.id}">${ic("ticket")} Emetti buono</button><button class="btn" data-act="sottrai" data-id="${r.id}">${ic("minus")} Sottrai punti</button>${canAdmin ? `<button class="btn ghost" data-act="correggi" data-id="${r.id}">${ic("edit")} Correggi</button>` : ""}` : ""}${canAdmin ? `<button class="btn ghost" data-act="setfish" data-id="${r.id}">${ic("gift")} Correggi omaggi</button>` : ""}
   ${v ? `<button class="btn" data-go="buono" data-id="${v.id}">Apri buono</button>` : ""}<button class="btn ghost" data-go="storico" data-rid="${r.id}">Storico</button></div></div>`;
 }
 const statusTag = (v) => { const s = g.voucherStatus(v); return `<span class="tag ${s === "disponibile" ? "ok" : s === "utilizzato" ? "" : "bad"}">${s[0].toUpperCase() + s.slice(1)}</span>`; };
@@ -140,20 +167,20 @@ const statusTag = (v) => { const s = g.voucherStatus(v); return `<span class="ta
 function vClienti() {
   const list = g.searchCustomers(S.q);
   const occ = g.data.riquadri.filter((r) => !r.customerId && r.stato === "aperto");
-  return `${top("Punti e buoni")}<div class="row"><input id="q" placeholder="🔍 Cerca cliente…" value="${esc(S.q)}" style="flex:1"><button class="btn pri" data-act="newcust">➕ Nuovo cliente</button></div>
+  return `${top("Punti e buoni")}<div class="row"><input id="q" placeholder="Cerca cliente…" value="${esc(S.q)}" style="flex:1"><button class="btn pri" data-act="newcust">${ic("plus")} Nuovo cliente</button></div>
   <div class="card"><div class="row"><div><h3>Clienti occasionali (senza nome)</h3><span class="mut">${occ.length} riquadri aperti</span></div><span class="sp"></span><div class="pts">${fmt(g.balance(null))}</div><button class="btn" data-go="cliente" data-id="">Apri</button></div></div>
   ${list.map((c) => `<div class="card"><div class="row"><div><h3>${esc(c.nome)}</h3><span class="mut">${esc(c.telefono)}</span></div><span class="sp"></span><div class="pts">${fmt(g.balance(c.id))}</div><button class="btn" data-go="cliente" data-id="${c.id}">Apri</button></div></div>`).join("") || `<p class="mut">Nessun cliente trovato.</p>`}`;
 }
 function vCliente() {
   const id = S.p.id || null, c = id ? g.data.customers.find((x) => x.id === id) : null;
   const rs = g.data.riquadri.filter((r) => (r.customerId ?? null) === id).sort((a, b) => b.creato - a.creato);
-  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">somma dei riquadri aperti</div>${g.fishTotal(id) ? `<div class="eur">🎁 ${g.fishTotal(id)} buoni omaggio in totale${g.user.ruolo === "admin" && id ? ` · spesa stimata ${g.spesaCliente(id).toLocaleString("it-IT")} €` : ""}</div>` : ""}</div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">➕ Nuovo accumulo</button></div>${c ? `<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editcust" data-id="${c.id}">✏️ Modifica cliente</button>${g.user.ruolo === "admin" ? `<button class="btn sm ghost" data-act="archivecust" data-id="${c.id}">🗄️ Archivia</button>` : ""}</div>` : ""}</div>
+  return `${top(c ? c.nome : "Clienti occasionali", "clienti")}<div class="card"><div class="row"><div><div class="pts">${fmt(g.balance(id))} punti</div><div class="eur">somma dei riquadri aperti</div>${g.fishTotal(id) ? `<div class="eur">${ic("gift")} ${g.fishTotal(id)} buoni omaggio in totale${g.user.ruolo === "admin" && id ? ` · spesa stimata ${g.spesaCliente(id).toLocaleString("it-IT")} €` : ""}</div>` : ""}</div><span class="sp"></span><button class="btn pri" data-act="addriq" data-id="${id || ""}">${ic("plus")} Nuovo accumulo</button></div>${c ? `<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="editcust" data-id="${c.id}">${ic("edit")} Modifica cliente</button>${g.user.ruolo === "admin" ? `<button class="btn sm ghost" data-act="archivecust" data-id="${c.id}">${ic("folder")} Archivia</button>` : ""}</div>` : ""}</div>
   <h2>Riquadri (ogni accumulo è separato)</h2>${rs.map((r) => riqCard(r, g.user.ruolo === "admin")).join("") || `<p class="mut">Ancora nessun accumulo.</p>`}`;
 }
 function vNuovo() {
   const list = g.searchCustomers(S.q);
-  return `${top("Nuovo accumulo")}<p class="mut">Per chi sono i punti?</p><button class="big gold" style="width:100%;min-height:90px" data-act="addriq" data-id=""><b>Cliente occasionale</b><span>Senza nome, nessuna registrazione</span></button>
-  <h2>Oppure un cliente registrato</h2><div class="row"><input id="q" placeholder="🔍 Cerca…" value="${esc(S.q)}" style="flex:1"><button class="btn" data-act="newcust">➕ Nuovo</button></div>
+  return `${top("Nuovo accumulo")}<p class="mut">Per chi sono i punti?</p><button class="big pri" style="width:100%;min-height:90px;grid-column:auto" data-act="addriq" data-id=""><span class="bt"><b>Cliente occasionale</b><small>Senza nome, nessuna registrazione</small></span></button>
+  <h2>Oppure un cliente registrato</h2><div class="row"><input id="q" placeholder="Cerca…" value="${esc(S.q)}" style="flex:1"><button class="btn" data-act="newcust">${ic("plus")} Nuovo</button></div>
   ${list.map((c) => `<div class="card"><div class="row"><b>${esc(c.nome)}</b><span class="sp"></span><span class="pts" style="font-size:24px">${fmt(g.balance(c.id))}</span><button class="btn pri" data-act="addriq" data-id="${c.id}">Aggiungi punti</button></div></div>`).join("")}`;
 }
 function vBuono() {
@@ -161,7 +188,7 @@ function vBuono() {
   const canCancel = g.user.ruolo === "admin" && v.stato === "disponibile";
   return `${top("Buono premio", "clienti")}<div class="card" style="text-align:center"><div class="eur">${esc(g.settings.nomeAttivita)}</div><div class="pts" style="font-size:56px">${fmt(v.punti)} punti</div>
   <div class="qrbox">${qrSvg(voucherUrl(v.codice))}</div><p class="code">${esc(v.codice)}</p><p>${statusTag(v)}</p><p class="mut">Emesso: ${dt(v.emesso)}${v.scade ? " · Scade: " + dt(v.scade) : ""}${v.usato ? `<br>Utilizzato: ${dt(v.usato)} (${esc(v.usatoDa)})` : ""}${v.motivo ? `<br>${esc(v.motivo)}` : ""}</p>
-  <div class="row" style="justify-content:center"><button class="btn pri" data-act="print">🖨️ Stampa / PDF</button>${v.stato === "disponibile" ? `<button class="btn ok" data-act="redeem" data-code="${esc(v.codice)}">✅ Convalida ora</button>` : ""}${canCancel ? `<button class="btn bad" data-act="cancelv" data-id="${v.id}">Annulla buono</button>` : ""}</div>
+  <div class="row" style="justify-content:center"><button class="btn pri" data-act="print">${ic("print")} Stampa / PDF</button>${v.stato === "disponibile" ? `<button class="btn ok" data-act="redeem" data-code="${esc(v.codice)}">${ic("check")} Convalida ora</button>` : ""}${canCancel ? `<button class="btn bad" data-act="cancelv" data-id="${v.id}">Annulla buono</button>` : ""}</div>
   <p class="mut" style="font-size:14px">Stampa termica diretta: la sceglieremo insieme alla stampante. Intanto si può stampare con la stampa normale o salvare in PDF.</p></div>
   <div class="tk"><div class="ticket"><div class="tf">
    <div class="tl"><img src="assets/logo-termica.png" alt=""></div>
@@ -182,50 +209,50 @@ function vStorico() {
 function vImpostazioni() {
   const s = g.settings;
   return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato (facoltativa)</label><input name="emailBuono" type="email" value="${esc(s.emailBuono ?? "")}" placeholder="nome@esempio.it" autocomplete="off"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Invito per i clienti sul buono stampato</label><input name="testoInvito" value="${esc(s.testoInvito ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
-  <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${!u.pinHash ? " · deve scegliere il PIN" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">${ic("plus")} Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${!u.pinHash ? " · deve scegliere il PIN" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2>
    <p class="mut">Ultimo backup al sicuro: <b>${ago(Math.max(ab.status().lastFile, ab.status().lastCloud))}</b>${ab.status().cloud ? " (Drive automatico attivo)" : ""}</p>
-   <div class="row"><button class="btn pri" data-act="backup">💾 Salva file (condividi / File)</button>${ab.cloudConfigured ? `<button class="btn ok" data-act="cloudnow">☁️ Salva su Drive adesso</button>` : ""}<button class="btn" data-act="restore">♻️ Ripristina da file</button></div>
-   <p class="mut" style="font-size:14px">Spazio sull'iPad protetto dalla cancellazione automatica: <b>${S.persisted === null ? "controllo…" : S.persisted ? "sì ✅" : "non garantito ⚠️ (installa l'app dalla schermata Home)"}</b></p></div>
-  <div class="card"><h2>☁️ Backup automatico su Google Drive</h2><p class="mut">Gratis. Ogni volta che c'è internet, i dati vengono copiati in una cartella del tuo Drive. Istruzioni: <b>docs/BACKUP.md</b>.</p>
+   <div class="row"><button class="btn pri" data-act="backup">${ic("save")} Salva file (condividi / File)</button>${ab.cloudConfigured ? `<button class="btn ok" data-act="cloudnow">${ic("cloud")} Salva su Drive adesso</button>` : ""}<button class="btn" data-act="restore">${ic("refresh")} Ripristina da file</button></div>
+   <p class="mut" style="font-size:14px">Spazio sull'iPad protetto dalla cancellazione automatica: <b>${S.persisted === null ? "controllo…" : S.persisted ? "sì " : "non garantito (installa l'app dalla schermata Home)"}</b></p></div>
+  <div class="card"><h2>${ic("cloud")} Backup automatico su Google Drive</h2><p class="mut">Gratis. Ogni volta che c'è internet, i dati vengono copiati in una cartella del tuo Drive. Istruzioni: <b>docs/BACKUP.md</b>.</p>
    ${ab.status().cloudError ? `<div class="err">Ultimo errore: ${esc(ab.status().cloudError)}</div>` : ""}
    <form data-form="cloud"><label>Indirizzo del servizio (finisce con /exec)</label><input name="url" value="${esc(localStorage.getItem("nd_cloud_url") || "")}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"><label>Codice segreto (lo stesso messo nello script)</label><input name="token" type="password" value="${esc(localStorage.getItem("nd_cloud_token") || "")}" autocomplete="off">
-   <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button><button type="button" class="btn ghost" data-act="gentoken">🎲 Genera un codice</button></div></form></div>
-  <div class="card" style="border:2px solid var(--bad)"><h2 style="color:var(--bad)">🧹 Azzera i dati di prova</h2><p class="mut">Cancella <b>tutto</b> (clienti, punti, premi, utenti) e riparte da zero. Prima ti scarica una copia di sicurezza. Usalo <b>solo</b> dopo le prove, prima di iniziare per davvero.</p><button class="btn bad" data-act="resetall">Azzera tutto…</button></div>
-  <div class="card"><h2>🩺 Diagnostica</h2><p class="mut">Serve se qualcosa non va: fai uno screenshot di questa scheda e mandalo. I dati restano solo su questo dispositivo.</p>
+   <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button><button type="button" class="btn ghost" data-act="gentoken">${ic("refresh")} Genera un codice</button></div></form></div>
+  <div class="card" style="border:2px solid var(--bad)"><h2 style="color:var(--bad)">${ic("trash")} Azzera i dati di prova</h2><p class="mut">Cancella <b>tutto</b> (clienti, punti, premi, utenti) e riparte da zero. Prima ti scarica una copia di sicurezza. Usalo <b>solo</b> dopo le prove, prima di iniziare per davvero.</p><button class="btn bad" data-act="resetall">Azzera tutto…</button></div>
+  <div class="card"><h2>${ic("pulse")} Diagnostica</h2><p class="mut">Serve se qualcosa non va: fai uno screenshot di questa scheda e mandalo. I dati restano solo su questo dispositivo.</p>
    <table><tr><td>App</td><td>${esc(S.versione || "…")}</td></tr><tr><td>Internet</td><td>${navigator.onLine ? "collegato" : "assente"}</td></tr><tr><td>Clienti online</td><td>${esc(online.line())}</td></tr><tr><td>Ultimo backup</td><td>${esc(ago(Math.max(ab.status().lastFile, ab.status().lastCloud)))}</td></tr>
-   <tr><td>Errori recenti</td><td>${erroriRecenti().length ? erroriRecenti().slice(-5).map((x) => esc(dt(x.ts) + " · " + x.msg)).join("<br>") : "nessuno ✅"}</td></tr></table>
+   <tr><td>Errori recenti</td><td>${erroriRecenti().length ? erroriRecenti().slice(-5).map((x) => esc(dt(x.ts) + " · " + x.msg)).join("<br>") : "nessuno "}</td></tr></table>
    ${erroriRecenti().length ? `<button class="btn ghost sm" data-act="svuotaerrori">Svuota l'elenco degli errori</button>` : ""}</div>
-  <div class="card"><h2>🗂️ Copie automatiche sull'iPad</h2><p class="mut">Una ogni 10 minuti circa quando cambia qualcosa (ultime 30). Servono per tornare indietro dopo un errore, ma <b>non</b> proteggono se l'iPad si rompe.</p>
+  <div class="card"><h2>${ic("folder")} Copie automatiche sull'iPad</h2><p class="mut">Una ogni 10 minuti circa quando cambia qualcosa (ultime 30). Servono per tornare indietro dopo un errore, ma <b>non</b> proteggono se l'iPad si rompe.</p>
    <table>${S.snaps.slice(0, 6).map((x) => `<tr><td>${dt(x.ts)}</td><td>${x.kb} KB</td><td style="text-align:right"><button class="btn sm ghost" data-act="restoresnap" data-id="${x.id}">Ripristina</button></td></tr>`).join("") || `<tr><td class="mut">Ancora nessuna copia.</td></tr>`}</table></div>`;
 }
 
 
 function vScan() {
   const r = S.p.res;
-  if (!r) return `${top("Scansiona il QR")}<div class="card"><div class="camwrap"><video id="cam" playsinline muted></video><div class="frame"></div></div><p id="camMsg" class="mut" style="text-align:center">Inquadra il QR Code del buono del cliente…</p><p style="text-align:center"><button class="btn" data-go="convalida">⌨️ Scrivo il codice a mano</button></p></div>`;
-  if (r.kind === "done") return `${top("Scansiona il QR")}<div class="card sub" style="text-align:center"><div class="pts">✅ CONVALIDATO</div><p>${r.html}</p><div class="row" style="justify-content:center">${r.vid ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="startdeliver" data-vid="${r.vid}">🎁 Consegna premi</button>` : ""}<button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></div></div>`;
+  if (!r) return `${top("Scansiona il QR")}<div class="card"><div class="camwrap"><video id="cam" playsinline muted></video><div class="frame"></div></div><p id="camMsg" class="mut" style="text-align:center">Inquadra il QR Code del buono del cliente…</p><p style="text-align:center"><button class="btn" data-go="convalida">⌨ Scrivo il codice a mano</button></p></div>`;
+  if (r.kind === "done") return `${top("Scansiona il QR")}<div class="card sub" style="text-align:center"><div class="pts">${ic("check")} CONVALIDATO</div><p>${r.html}</p><div class="row" style="justify-content:center">${r.vid ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="startdeliver" data-vid="${r.vid}">${ic("gift")} Consegna premi</button>` : ""}<button class="btn pri" data-go="scan">${ic("camera")} Scansiona il prossimo</button></div></div>`;
   if (r.kind === "coupon") {
-    const c = r.chk, cli = c.cliente ? `<div class="eur" style="font-size:26px">👤 ${esc(c.cliente)}</div><p class="mut">Controlla che la persona sia questa.</p>` : "";
-    if (!c.ok) return `${top("Coupon")}<div class="err" style="text-align:center;font-size:22px">❌ Coupon NON valido<br><small>${esc(c.motivo)}</small></div>${c.coupon ? `<p class="mut" style="text-align:center">${esc(c.coupon.titolo)}</p>` : ""}${cli}<p style="text-align:center"><button class="btn pri" data-go="scan">📷 Scansiona di nuovo</button></p>`;
-    return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">🎟️ COUPON VALIDO</div><h2>${esc(c.coupon.titolo)}</h2><p style="font-size:20px">${esc(c.coupon.testo)}</p>${cli}
-     <div class="row" style="justify-content:center"><button class="btn ok" style="min-height:64px;font-size:22px" data-act="usecoupon" data-cid="${esc(r.cp.couponId)}" data-uid="${esc(r.cp.uid)}">✅ Dato: segna come usato</button><button class="btn" data-go="scan">📷 Annulla</button></div><p class="mut" style="font-size:14px">Dai tu il vantaggio al cliente, poi tocca il pulsante: il coupon non si potrà più usare.</p></div>`;
+    const c = r.chk, cli = c.cliente ? `<div class="eur" style="font-size:26px">${ic("user")} ${esc(c.cliente)}</div><p class="mut">Controlla che la persona sia questa.</p>` : "";
+    if (!c.ok) return `${top("Coupon")}<div class="err" style="text-align:center;font-size:22px">${ic("x")} Coupon NON valido<br><small>${esc(c.motivo)}</small></div>${c.coupon ? `<p class="mut" style="text-align:center">${esc(c.coupon.titolo)}</p>` : ""}${cli}<p style="text-align:center"><button class="btn pri" data-go="scan">${ic("camera")} Scansiona di nuovo</button></p>`;
+    return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">${ic("ticket")} COUPON VALIDO</div><h2>${esc(c.coupon.titolo)}</h2><p style="font-size:20px">${esc(c.coupon.testo)}</p>${cli}
+     <div class="row" style="justify-content:center"><button class="btn ok" style="min-height:64px;font-size:22px" data-act="usecoupon" data-cid="${esc(r.cp.couponId)}" data-uid="${esc(r.cp.uid)}">${ic("check")} Dato: segna come usato</button><button class="btn" data-go="scan">${ic("camera")} Annulla</button></div><p class="mut" style="font-size:14px">Dai tu il vantaggio al cliente, poi tocca il pulsante: il coupon non si potrà più usare.</p></div>`;
   }
-  if (r.kind === "couponDone") return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">✅ COUPON USATO</div><p>${esc(r.titolo)} · ${esc(r.cliente)}</p><p class="row" style="justify-content:center"><button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></p></div>`;
-  if (r.kind === "unknown") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ Buono non riconosciuto<br><small>Potrebbe essere falso. Codice letto: ${esc(r.code)}</small></div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Riprova</button></p>`;
-  if (r.kind === "error") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ ${esc(r.msg)}</div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Scansiona di nuovo</button></p>`;
+  if (r.kind === "couponDone") return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">${ic("check")} COUPON USATO</div><p>${esc(r.titolo)} · ${esc(r.cliente)}</p><p class="row" style="justify-content:center"><button class="btn pri" data-go="scan">${ic("camera")} Scansiona il prossimo</button></p></div>`;
+  if (r.kind === "unknown") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">${ic("x")} Buono non riconosciuto<br><small>Potrebbe essere falso. Codice letto: ${esc(r.code)}</small></div><p style="text-align:center"><button class="btn pri" data-go="scan">${ic("camera")} Riprova</button></p>`;
+  if (r.kind === "error") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">${ic("x")} ${esc(r.msg)}</div><p style="text-align:center"><button class="btn pri" data-go="scan">${ic("camera")} Scansiona di nuovo</button></p>`;
   const x = r.look, ok = x.stato === "disponibile";
   return `${top("Cliente")}<div class="card" style="text-align:center"><div class="eur">${esc(x.cliente || "Cliente occasionale")}${x.nota ? " · " + esc(x.nota) : ""}</div>
-   <div class="pts" style="font-size:64px">${fmt(x.punti)} punti</div><div class="pts" style="font-size:40px;color:#fff">🎁 ${fmt(x.omaggio)} buoni omaggio</div>
+   <div class="pts" style="font-size:64px">${fmt(x.punti)} punti</div><div class="pts" style="font-size:40px;color:#fff">${ic("gift")} ${fmt(x.omaggio)} buoni omaggio</div>
    <p><span class="tag ${ok ? "ok" : "bad"}" style="font-size:20px">${x.stato === "disponibile" ? "Buono valido" : x.stato === "utilizzato" ? "GIÀ UTILIZZATO " + dt(x.voucher.usato) : x.stato.toUpperCase()}</span></p><p class="mut">${esc(x.voucher.codice)}</p>
-   <div class="row" style="justify-content:center">${ok ? `<button class="btn ok" style="min-height:64px;font-size:22px" data-act="redeem" data-code="${esc(x.voucher.codice)}" data-from="scan">✅ Convalida buono</button>` : ""}<button class="btn" data-go="scan">📷 Scansiona un altro</button></div></div>`;
+   <div class="row" style="justify-content:center">${ok ? `<button class="btn ok" style="min-height:64px;font-size:22px" data-act="redeem" data-code="${esc(x.voucher.codice)}" data-from="scan">${ic("check")} Convalida buono</button>` : ""}<button class="btn" data-go="scan">${ic("camera")} Scansiona un altro</button></div></div>`;
 }
 let scanStream = null, scanRaf = 0;
 function stopScan() { clearTimeout(scanRaf); scanStream?.getTracks().forEach((t) => t.stop()); scanStream = null; }
 async function startScan() {
   const video = document.getElementById("cam"), msg = document.getElementById("camMsg"); if (!video) return;
   try { scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
-  catch (e) { msg.innerHTML = "📵 Non riesco ad aprire la fotocamera. Controlla il permesso (Impostazioni iPad → Safari → Fotocamera) oppure scrivi il codice a mano."; return; }
+  catch (e) { msg.innerHTML = "Non riesco ad aprire la fotocamera. Controlla il permesso (Impostazioni iPad → Safari → Fotocamera) oppure scrivi il codice a mano."; return; }
   video.srcObject = scanStream; await video.play().catch(() => {});
   const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
   const tick = () => {
@@ -247,29 +274,29 @@ async function onScan(code) {
 }
 
 const CHIP = (on, act, attrs, label) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" ${attrs}>${label}</button>`;
-const stockTxt = (p) => (g.stockState(p) === "bozza" ? "📝 Punti da inserire" : g.stockState(p) === "esaurito" ? "Esaurito" : g.stockState(p) === "bassa" ? `Ultimi ${p.qta}` : `${p.qta} disponibili`);
+const stockTxt = (p) => (g.stockState(p) === "bozza" ? "Punti da inserire" : g.stockState(p) === "esaurito" ? "Esaurito" : g.stockState(p) === "bassa" ? `Ultimi ${p.qta}` : `${p.qta} disponibili`);
 function vCatalogo() {
   const c = S.cat, isA = g.user.ruolo === "admin", list = g.listPrizes(c), dv = S.deliver ? g.data.vouchers.find((v) => v.id === S.deliver) : null;
   const tot = S.dlist.reduce((n, x) => n + x.punti, 0);
   return `${top(dv ? "Scegli i premi" : "Catalogo premi", dv ? "scan" : "home")}
-  ${dv ? `<div class="card sub"><div class="row"><div>Buono <b>${esc(dv.codice)}</b> · <b class="gold">${fmt(dv.punti)} punti</b></div><span class="sp"></span><div class="${tot > dv.punti ? "bad" : ""}">Consegnati: <b>${fmt(tot)}</b> punti${tot > dv.punti ? " ⚠️ oltre il valore del buono" : ""}</div></div>${S.dlist.length ? `<div class="mut">${S.dlist.map((x) => esc(x.nome)).join(" · ")}</div>` : ""}</div>` : ""}
-  <div class="row"><input id="cq" placeholder="🔍 Cerca un premio…" value="${esc(c.q)}" style="flex:1" autocomplete="off">${isA ? `<button class="btn" data-act="importtext">📥 Importa</button><button class="btn pri" data-act="newprize">➕ Nuovo premio</button>` : ""}</div>
-  ${isA && !localStorage.getItem("nd_bozza_ok") ? `<div class="card sub" style="margin:10px 0"><div class="row"><div>📹 Ho preparato una <b>bozza del catalogo dai video della giostra</b>: circa 37 premi con foto provvisorie, <b>senza punti né pezzi</b> (li metti tu).</div><span class="sp"></span><button class="btn ok" data-act="importdraft">Carica la bozza</button></div></div>` : ""}
+  ${dv ? `<div class="card sub"><div class="row"><div>Buono <b>${esc(dv.codice)}</b> · <b class="gold">${fmt(dv.punti)} punti</b></div><span class="sp"></span><div class="${tot > dv.punti ? "bad" : ""}">Consegnati: <b>${fmt(tot)}</b> punti${tot > dv.punti ? " oltre il valore del buono" : ""}</div></div>${S.dlist.length ? `<div class="mut">${S.dlist.map((x) => esc(x.nome)).join(" · ")}</div>` : ""}</div>` : ""}
+  <div class="row"><input id="cq" placeholder="Cerca un premio…" value="${esc(c.q)}" style="flex:1" autocomplete="off">${isA ? `<button class="btn" data-act="importtext">${ic("download")} Importa</button><button class="btn pri" data-act="newprize">${ic("plus")} Nuovo premio</button>` : ""}</div>
+  ${isA && !localStorage.getItem("nd_bozza_ok") ? `<div class="card sub" style="margin:10px 0"><div class="row"><div>${ic("camera")} Ho preparato una <b>bozza del catalogo dai video della giostra</b>: circa 37 premi con foto provvisorie, <b>senza punti né pezzi</b> (li metti tu).</div><span class="sp"></span><button class="btn ok" data-act="importdraft">Carica la bozza</button></div></div>` : ""}
   <div class="chips">${BANDS.map((b) => CHIP(c.band === b[0], "catfilter", `data-k="band" data-v="${b[0]}"`, b[1])).join("")}</div>
-  <div class="chips">${CHIP(c.stato === "tutti", "catfilter", 'data-k="stato" data-v="tutti"', "Tutti")}${CHIP(c.stato === "disponibili", "catfilter", 'data-k="stato" data-v="disponibili"', "✅ Disponibili")}${CHIP(c.stato === "bassa", "catfilter", 'data-k="stato" data-v="bassa"', "⚠️ Ultimi pezzi")}${CHIP(c.stato === "esauriti", "catfilter", 'data-k="stato" data-v="esauriti"', "⛔ Esauriti")}${g.data.prizes.some((p) => p.bozza && !p.archiviato) ? CHIP(c.stato === "completare", "catfilter", 'data-k="stato" data-v="completare"', `📝 Da completare (${g.data.prizes.filter((p) => p.bozza && !p.archiviato).length})`) : ""}${isA ? CHIP(c.archived, "catarch", "", "🗄️ Archiviati") : ""}</div>
-  <div class="pgrid">${list.map((p) => `<button class="pz ${g.stockState(p)}" data-act="openprize" data-id="${p.id}"><div class="pimg">${p.foto ? `<img src="${p.foto}" alt="" loading="lazy">` : `<div class="noimg">🎁</div>`}${g.stockState(p) === "esaurito" ? `<div class="sold">ESAURITO</div>` : ""}</div><div class="pn">${esc(p.nome)}</div><div class="pp">${p.bozza ? "—" : fmt(p.punti)} <small>punti</small></div><div class="ps">${stockTxt(p)}</div></button>`).join("")}</div>
-  ${list.length ? "" : `<p class="mut" style="text-align:center;margin-top:30px">${g.data.prizes.length ? "Nessun premio con questi filtri." : "Il catalogo è vuoto." + (isA ? " Premi “➕ Nuovo premio” per aggiungere il primo." : "")}</p>`}`;
+  <div class="chips">${CHIP(c.stato === "tutti", "catfilter", 'data-k="stato" data-v="tutti"', "Tutti")}${CHIP(c.stato === "disponibili", "catfilter", 'data-k="stato" data-v="disponibili"', "Disponibili")}${CHIP(c.stato === "bassa", "catfilter", 'data-k="stato" data-v="bassa"', "Ultimi pezzi")}${CHIP(c.stato === "esauriti", "catfilter", 'data-k="stato" data-v="esauriti"', "Esauriti")}${g.data.prizes.some((p) => p.bozza && !p.archiviato) ? CHIP(c.stato === "completare", "catfilter", 'data-k="stato" data-v="completare"', `${ic("edit")} Da completare (${g.data.prizes.filter((p) => p.bozza && !p.archiviato).length})`) : ""}${isA ? CHIP(c.archived, "catarch", "", "Archiviati") : ""}</div>
+  <div class="pgrid">${list.map((p) => `<button class="pz ${g.stockState(p)}" data-act="openprize" data-id="${p.id}"><div class="pimg">${p.foto ? `<img src="${p.foto}" alt="" loading="lazy">` : `<div class="noimg">${ic("gift")}</div>`}${g.stockState(p) === "esaurito" ? `<div class="sold">ESAURITO</div>` : ""}</div><div class="pn">${esc(p.nome)}</div><div class="pp">${p.bozza ? "—" : fmt(p.punti)} <small>punti</small></div><div class="ps">${stockTxt(p)}</div></button>`).join("")}</div>
+  ${list.length ? "" : `<p class="mut" style="text-align:center;margin-top:30px">${g.data.prizes.length ? "Nessun premio con questi filtri." : "Il catalogo è vuoto." + (isA ? " Premi “Nuovo premio” per aggiungere il primo." : "")}</p>`}`;
 }
 function sheetHtml() {
   const p = g.data.prizes.find((x) => x.id === S.sheet); if (!p) return "";
   const isA = g.user.ruolo === "admin", st = g.stockState(p), mv = g.movementsHistory({ prizeId: p.id, limit: 8 });
-  return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet">✕</button>
-   <div class="shimg">${p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">🎁</div>`}</div>
+  return `<div class="modal sheetbg"><div class="sheet"><button class="btn sm ghost xbtn" data-act="closesheet">${ic("x")}</button>
+   <div class="shimg">${p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">${ic("gift")}</div>`}</div>
    <h2 style="margin:8px 0 0">${esc(p.nome)}</h2><div class="pts">${p.bozza ? "punti da inserire" : fmt(p.punti) + " punti"}</div>
-   <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" || st === "bozza" ? "y" : "ok"}" style="font-size:18px">${st === "bozza" ? "📝 Da completare" : st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
+   <p><span class="tag ${st === "esaurito" ? "bad" : st === "bassa" || st === "bozza" ? "y" : "ok"}" style="font-size:18px">${st === "bozza" ? "Da completare" : st === "esaurito" ? "ESAURITO" : p.qta + (p.qta === 1 ? " pezzo" : " pezzi") + (st === "bassa" ? " · scorta bassa" : "")}</span>${p.archiviato ? ' <span class="tag">Archiviato</span>' : ""}${p.categoria ? ` <span class="tag">${esc(p.categoria)}</span>` : ""}</p>
    ${p.descrizione ? `<p>${esc(p.descrizione)}</p>` : ""}
-   <div class="row">${!p.archiviato && !p.bozza && p.qta > 0 ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="deliver" data-id="${p.id}">🎁 Consegna 1</button>` : ""}</div>
-   ${isA ? `<div class="row" style="margin-top:10px"><button class="btn ${p.bozza ? "pri" : ""}" data-act="editprize" data-id="${p.id}">${p.bozza ? "📝 Completa la scheda" : "✏️ Modifica"}</button><button class="btn" data-act="stockin" data-id="${p.id}">➕ Carico</button><button class="btn" data-act="stockout" data-id="${p.id}">➖ Scarico</button><button class="btn" data-act="stockret" data-id="${p.id}">↩️ Reso</button><button class="btn" data-act="stockfix" data-id="${p.id}">🔧 Correggi quantità</button><button class="btn ghost" data-act="archprize" data-id="${p.id}">${p.archiviato ? "♻️ Ripristina" : "🗄️ Archivia"}</button></div>` : ""}
+   <div class="row">${!p.archiviato && !p.bozza && p.qta > 0 ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="deliver" data-id="${p.id}">${ic("gift")} Consegna 1</button>` : ""}</div>
+   ${isA ? `<div class="row" style="margin-top:10px"><button class="btn ${p.bozza ? "pri" : ""}" data-act="editprize" data-id="${p.id}">${p.bozza ? "Completa la scheda" : "Modifica"}</button><button class="btn" data-act="stockin" data-id="${p.id}">${ic("plus")} Carico</button><button class="btn" data-act="stockout" data-id="${p.id}">${ic("minus")} Scarico</button><button class="btn" data-act="stockret" data-id="${p.id}">↩ Reso</button><button class="btn" data-act="stockfix" data-id="${p.id}">${ic("gear")} Correggi quantità</button><button class="btn ghost" data-act="archprize" data-id="${p.id}">${p.archiviato ? "Ripristina" : "Archivia"}</button></div>` : ""}
    <h3 style="margin-top:16px">Ultimi movimenti</h3><table>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>→ ${m.saldo}</td><td>${esc(m.userName)}</td></tr>`).join("") || `<tr><td class="mut">Nessun movimento</td></tr>`}</table></div></div>`;
 }
 const MOV = { carico: "Carico", scarico: "Scarico", reso: "Reso", correzione: "Correzione", consegna: "Consegna" };
@@ -278,18 +305,18 @@ function vInventario() {
   const list = S.inv.f === "bassa" ? low : all, mv = g.movementsHistory({ tipo: S.inv.tipo || undefined, limit: 150 });
   return `${top("Inventario")}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="card"><div class="pts">${fmt(all.reduce((n, p) => n + p.qta, 0))}</div><div class="mut">pezzi in magazzino</div></div>
    <div class="card"><div class="pts" style="color:${low.length ? "#ffb347" : "var(--ok)"}">${low.length}</div><div class="mut">da riordinare (scarsi o esauriti)</div></div><div class="card"><div class="pts">${all.length}</div><div class="mut">premi in catalogo</div></div></div>
-   <div class="chips">${CHIP(S.inv.f === "tutti", "invfilter", 'data-k="f" data-v="tutti"', "Tutti")}${CHIP(S.inv.f === "bassa", "invfilter", 'data-k="f" data-v="bassa"', "⚠️ Da riordinare")}</div>
-   ${list.map((p) => `<div class="card"><div class="row"><div class="thumb">${p.foto ? `<img src="${p.foto}" alt="">` : "🎁"}</div><div><b>${esc(p.nome)}</b><div class="mut">${p.bozza ? "punti da inserire" : fmt(p.punti) + " punti"} · scorta minima ${p.minimo}</div></div><span class="sp"></span><span class="tag ${g.stockState(p) === "esaurito" ? "bad" : g.stockState(p) === "bassa" ? "y" : "ok"}" style="font-size:20px">${p.qta}</span><button class="btn sm" data-act="openprize" data-id="${p.id}">Apri</button></div></div>`).join("") || `<p class="mut">Nessun premio.</p>`}
+   <div class="chips">${CHIP(S.inv.f === "tutti", "invfilter", 'data-k="f" data-v="tutti"', "Tutti")}${CHIP(S.inv.f === "bassa", "invfilter", 'data-k="f" data-v="bassa"', "Da riordinare")}</div>
+   ${list.map((p) => `<div class="card"><div class="row"><div class="thumb">${p.foto ? `<img src="${p.foto}" alt="">` : ""}</div><div><b>${esc(p.nome)}</b><div class="mut">${p.bozza ? "punti da inserire" : fmt(p.punti) + " punti"} · scorta minima ${p.minimo}</div></div><span class="sp"></span><span class="tag ${g.stockState(p) === "esaurito" ? "bad" : g.stockState(p) === "bassa" ? "y" : "ok"}" style="font-size:20px">${p.qta}</span><button class="btn sm" data-act="openprize" data-id="${p.id}">Apri</button></div></div>`).join("") || `<p class="mut">Nessun premio.</p>`}
    <h2>Storico movimenti</h2><div class="chips">${CHIP(!S.inv.tipo, "invfilter", 'data-k="tipo" data-v=""', "Tutti")}${Object.entries(MOV).map(([k, v]) => CHIP(S.inv.tipo === k, "invfilter", `data-k="tipo" data-v="${k}"`, v)).join("")}</div>
    <div class="card"><table><tr><th>Quando</th><th>Premio</th><th>Tipo</th><th>Pezzi</th><th>Resta</th><th>Chi</th><th>Motivo</th></tr>${mv.map((m) => `<tr><td>${dt(m.ts)}</td><td>${esc(m.nome)}</td><td>${esc(MOV[m.tipo] || m.tipo)}</td><td>${m.delta > 0 ? "+" : ""}${m.delta}</td><td>${m.saldo}</td><td>${esc(m.userName)}</td><td>${esc(m.motivo)}</td></tr>`).join("") || `<tr><td colspan=7 class="mut">Ancora nessun movimento.</td></tr>`}</table></div>`;
 }
 function vGuida() {
   const G = (t, steps, extra = "") => `<div class="card"><h2 style="margin-top:0">${t}</h2><ol class="guida">${steps.map((x) => `<li>${x}</li>`).join("")}</ol>${extra}</div>`;
   return `${top("Guida")}<p class="mut">Tocca “Indietro” per tornare. Se ti blocchi, chiedi a Riccardo.</p>
-  ${G("1. Il cliente ha fatto dei punti", ["Dalla home tocca <b>➕ Nuovo accumulo</b>.", "Scegli <b>Cliente occasionale</b> (senza nome) oppure cerca il cliente.", "Scrivi i <b>punti</b> totalizzati e i <b>buoni omaggio</b> usati in quella giocata.", "Tocca <b>Aggiungi</b>. Ogni giocata resta separata dalle altre."])}
-  ${G("2. Dare il buono al cliente", ["Vai in <b>👥 Punti e buoni</b> e apri il cliente.", "Sul riquadro della giocata tocca <b>🎟️ Emetti buono</b> e conferma.", "Si apre il buono con il <b>QR</b>. Tocca <b>🖨️ Stampa</b>.", "Consegna il tagliandino al cliente. <b>Un buono vale una sola volta.</b>"])}
-  ${G("3. Il cliente porta il buono", ["Dalla home tocca <b>📷 Scansiona QR</b> e inquadra il QR del tagliandino.", "Sullo schermo vedi i <b>punti</b> e i buoni omaggio. Controlla che sia scritto <b>Buono valido</b>.", "Tocca <b>✅ Convalida buono</b>: da ora non si può più riusare.", "Tocca <b>🎁 Consegna premi</b> e scegli il premio: i pezzi si scalano da soli."], `<p class="mut">Se il QR non si legge: <b>⌨️ Scrivi il codice</b> e scrivi il codice sotto il QR.</p>`)}
-  ${G("4. Consegnare un premio (senza buono)", ["Apri <b>🎁 Catalogo premi</b> e tocca il premio.", "Tocca <b>🎁 Consegna 1</b> e conferma."])}
+  ${G("1. Il cliente ha fatto dei punti", ["Dalla home tocca <b>Nuovo accumulo</b>.", "Scegli <b>Cliente occasionale</b> (senza nome) oppure cerca il cliente.", "Scrivi i <b>punti</b> totalizzati e i <b>buoni omaggio</b> usati in quella giocata.", "Tocca <b>Aggiungi</b>. Ogni giocata resta separata dalle altre."])}
+  ${G("2. Dare il buono al cliente", ["Vai in <b>Punti e buoni</b> e apri il cliente.", "Sul riquadro della giocata tocca <b>Emetti buono</b> e conferma.", "Si apre il buono con il <b>QR</b>. Tocca <b>Stampa</b>.", "Consegna il tagliandino al cliente. <b>Un buono vale una sola volta.</b>"])}
+  ${G("3. Il cliente porta il buono", ["Dalla home tocca <b>Scansiona QR</b> e inquadra il QR del tagliandino.", "Sullo schermo vedi i <b>punti</b> e i buoni omaggio. Controlla che sia scritto <b>Buono valido</b>.", "Tocca <b>Convalida buono</b>: da ora non si può più riusare.", "Tocca <b>Consegna premi</b> e scegli il premio: i pezzi si scalano da soli."], `<p class="mut">Se il QR non si legge: <b>⌨ Scrivi il codice</b> e scrivi il codice sotto il QR.</p>`)}
+  ${G("4. Consegnare un premio (senza buono)", ["Apri <b>Catalogo premi</b> e tocca il premio.", "Tocca <b>Consegna 1</b> e conferma."])}
   ${G("5. A fine serata", ["Controlla in home la scritta <b>“Ultimo backup al sicuro”</b>: deve essere verde.", "Se è <b>rossa</b>, Riccardo tocca <b>Salva ora</b>."])}
   <div class="card"><h2 style="margin-top:0">Se qualcosa non va</h2><table>
    <tr><td><b>“GIÀ UTILIZZATO”</b></td><td>Il buono è già stato incassato. Non consegnare niente e chiama Riccardo.</td></tr>
@@ -297,7 +324,7 @@ function vGuida() {
    <tr><td><b>Premio ESAURITO</b></td><td>Non ci sono più pezzi: proponi un altro premio.</td></tr>
    <tr><td><b>Ho sbagliato i punti</b></td><td>Solo Riccardo può correggere (Punti e buoni → Correggi). Resta scritto nello storico.</td></tr>
    <tr><td><b>PIN dimenticato</b></td><td>Chiedi a Riccardo di cambiarlo. Se è lui a dimenticarlo: “Ho dimenticato il PIN” e il codice del foglio.</td></tr></table></div>
-  <div class="card"><h2 style="margin-top:0">⚠️ Cose da NON fare</h2><ul class="guida">
+  <div class="card"><h2 style="margin-top:0">${ic("alert")} Cose da NON fare</h2><ul class="guida">
    <li>Non cancellare i “dati dei siti web” di Safari e non eliminare l'icona dell'app: <b>si perdono i dati</b>.</li>
    <li>Non usare l'app su un altro iPad o telefono per i dati veri: ognuno ha i suoi.</li>
    <li>Non dire a nessuno il tuo PIN.</li></ul></div>`;
@@ -356,7 +383,7 @@ const ACT = {
     render();
   },
   newcust: async () => { const v = await ask("Nuovo cliente", [{ name: "nome", label: "Nome" }, { name: "telefono", label: "Telefono (facoltativo)", type: "tel" }]); if (!v) return; const id = await run(() => g.addCustomer(v)); if (id) { toast("Cliente creato"); go("cliente", { id }); } },
-  addriq: async (d) => { const v = await ask("Nuovo accumulo", [{ name: "punti", label: "Punti totalizzati", type: "number", mode: "numeric" }, { name: "fish", label: "Buoni omaggio (gialli) usati in questa giocata — interno", type: "number", mode: "numeric", value: "0" }, { name: "nota", label: "Nota (facoltativa: es. sabato sera)" }], "Aggiungi"); if (!v) return; const r = await run(() => g.addRiquadro({ customerId: d.id || null, punti: v.punti, fish: v.fish, nota: v.nota })); if (r) { toast("Accumulo registrato ✔"); go("cliente", { id: d.id || null }); } },
+  addriq: async (d) => { const cl = d.id ? g.data.customers.find((x) => x.id === d.id) : null; const v = await askPunti("Nuovo accumulo", cl ? cl.nome : "Cliente occasionale (senza nome)"); if (!v) return; const r = await run(() => g.addRiquadro({ customerId: d.id || null, punti: v.punti, fish: v.fish, nota: v.nota })); if (r) { toast("Accumulo registrato"); go("cliente", { id: d.id || null }); } },
   sottrai: async (d) => { const v = await ask("Sottrai punti", [{ name: "punti", label: "Quanti punti togliere", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo (es. peluche)" }], "Sottrai"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, -Math.abs(Number(v.punti)), v.motivo)) !== undefined) { toast("Punti sottratti"); render(); } },
   correggi: async (d) => { const v = await ask("Correzione manuale", [{ name: "punti", label: "Punti da aggiungere (+) o togliere (−)", type: "number" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if (await run(() => g.adjustRiquadro(d.id, Number(v.punti), v.motivo, "correzione")) !== undefined) { toast("Correzione registrata"); render(); } },
   setfish: async (d) => { const v = await ask("Correggi buoni omaggio", [{ name: "fish", label: "Numero giusto di buoni omaggio", type: "number", mode: "numeric" }, { name: "motivo", label: "Motivo obbligatorio" }], "Correggi"); if (!v) return; if ((await run(() => g.setFish(d.id, v.fish, v.motivo))) !== undefined) { toast("Buoni omaggio corretti"); render(); } },
@@ -385,31 +412,31 @@ const ACT = {
   catfilter: (d) => { S.cat[d.k] = d.v; render(); },
   catarch: () => { S.cat.archived = !S.cat.archived; render(); },
   invfilter: (d) => { S.inv[d.k] = d.v; render(); },
-  newprize: async () => { const v = await ask("Nuovo premio", PRIZE_FIELDS(null), "Aggiungi premio", "Solo punti: il prezzo d'acquisto non va scritto da nessuna parte."); if (!v) return; const id = await run(() => g.addPrize(v)); if (id) { toast("Premio aggiunto 🎁"); render(); } },
+  newprize: async () => { const v = await ask("Nuovo premio", PRIZE_FIELDS(null), "Aggiungi premio", "Solo punti: il prezzo d'acquisto non va scritto da nessuna parte."); if (!v) return; const id = await run(() => g.addPrize(v)); if (id) { toast("Premio aggiunto "); render(); } },
   editprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Modifica premio", PRIZE_FIELDS(p), "Salva"); if (!v) return; const patch = { nome: v.nome, descrizione: v.descrizione, categoria: v.categoria, punti: v.punti, minimo: v.minimo }; if (v.foto) patch.foto = v.foto; if ((await run(() => g.editPrize(d.id, patch))) !== undefined) { if (p.bozza && Number(v.qta) > 0) await run(() => g.stockIn(d.id, v.qta, "Quantità iniziale")); toast("Premio salvato"); render(); } },
   archprize: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox(p.archiviato ? "Ripristinare il premio?" : "Archiviare il premio?", p.archiviato ? "Tornerà nel catalogo." : "Sparisce dal catalogo ma storico e pezzi restano salvati.", "Sì"))) return; if ((await run(() => g.setPrizeArchived(d.id, !p.archiviato))) !== undefined) { S.sheet = null; render(); } },
   stockin: async (d) => { const v = await ask("Carico merce", [{ name: "q", label: "Quanti pezzi sono arrivati", type: "number", mode: "numeric" }, { name: "m", label: "Nota (facoltativa)" }], "Carica"); if (v && (await run(() => g.stockIn(d.id, v.q, v.m))) !== undefined) { toast("Carico registrato"); render(); } },
   stockout: async (d) => { const v = await ask("Scarico merce", [{ name: "q", label: "Quanti pezzi togliere", type: "number", mode: "numeric" }, { name: "m", label: "Motivo (es. rotto, regalato)" }], "Scarica"); if (v && (await run(() => g.stockOut(d.id, v.q, v.m))) !== undefined) { toast("Scarico registrato"); render(); } },
   stockret: async (d) => { const v = await ask("Reso", [{ name: "q", label: "Quanti pezzi tornano", type: "number", mode: "numeric" }, { name: "m", label: "Nota (facoltativa)" }], "Registra reso"); if (v && (await run(() => g.stockReturn(d.id, v.q, v.m))) !== undefined) { toast("Reso registrato"); render(); } },
   stockfix: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); const v = await ask("Correggi quantità", [{ name: "q", label: `Quanti pezzi ci sono davvero? (ora: ${p.qta})`, type: "number", mode: "numeric" }, { name: "m", label: "Motivo obbligatorio" }], "Correggi"); if (v && (await run(() => g.stockCorrect(d.id, v.q, v.m))) !== undefined) { toast("Quantità corretta"); render(); } },
-  deliver: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox("Consegnare il premio?", `1 × ${p.nome} (${fmt(p.punti)} punti). Il pezzo viene tolto dal magazzino.`, "Sì, consegna"))) return; if ((await run(() => g.deliverPrize(d.id, { voucherId: S.deliver }))) !== undefined) { if (S.deliver) S.dlist.push({ nome: p.nome, punti: p.punti }); toast("Consegnato 🎁"); render(); } },
+  deliver: async (d) => { const p = g.data.prizes.find((x) => x.id === d.id); if (!(await confirmBox("Consegnare il premio?", `1 × ${p.nome} (${fmt(p.punti)} punti). Il pezzo viene tolto dal magazzino.`, "Sì, consegna"))) return; if ((await run(() => g.deliverPrize(d.id, { voucherId: S.deliver }))) !== undefined) { if (S.deliver) S.dlist.push({ nome: p.nome, punti: p.punti }); toast("Consegnato "); render(); } },
   startdeliver: (d) => { S.deliver = d.vid; S.dlist = []; go("catalogo"); S.deliver = d.vid; render(); },
-  emetti: async (d) => { const r = g.data.riquadri.find((x) => x.id === d.id); if (!(await confirmBox("Emettere il buono?", `Il buono avrà tutti i ${fmt(r.residuo)} punti di questo riquadro.`, "Emetti buono"))) return; const id = await run(() => g.issueVoucher(d.id)); if (id) { toast("Buono emesso 🎟️"); go("buono", { id }); } },
+  emetti: async (d) => { const r = g.data.riquadri.find((x) => x.id === d.id); if (!(await confirmBox("Emettere il buono?", `Il buono avrà tutti i ${fmt(r.residuo)} punti di questo riquadro.`, "Emetti buono"))) return; const id = await run(() => g.issueVoucher(d.id)); if (id) { toast("Buono emesso "); go("buono", { id }); } },
   print: () => window.print(),
   cancelv: async (d) => { const v = await ask("Annulla buono", [{ name: "motivo", label: "Motivo obbligatorio" }], "Annulla buono", "I punti tornano nel riquadro."); if (!v) return; if ((await run(() => g.cancelVoucher(d.id, v.motivo))) !== undefined) { toast("Buono annullato"); render(); } },
   redeem: async (d) => {
     const code = parseVoucherCode(d.code === "#" ? document.getElementById("code").value : d.code); if (!code.trim()) return toast("Scrivi il codice", true);
     await g.refresh(); const v0 = g.findVoucher(code);
     if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
-    try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
-    catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }
+    try { const v = await g.redeemVoucher(code); toast("Buono convalidato "); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>${ic("check")} CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
+    catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `${ic("x")} ${esc(e.message)}` } }); }
   },
   usecoupon: async (d) => {
-    try { const r = await g.redeemCoupon(d.cid, d.uid); toast("Coupon segnato come usato ✔"); go("scan", { res: { kind: "couponDone", titolo: r.coupon.titolo, cliente: r.cliente } }); }
+    try { const r = await g.redeemCoupon(d.cid, d.uid); toast("Coupon segnato come usato "); go("scan", { res: { kind: "couponDone", titolo: r.coupon.titolo, cliente: r.cliente } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go("scan", { res: { kind: "error", msg: e.message } }); }
   },
   svuotaerrori: () => { localStorage.removeItem("nd_errori"); render(); },
-  onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(true); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
+  onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(true); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ", !!st.errore); render(); },
   onclear: async () => { if (!(await confirmBox("Scollegare?", "I clienti non vedranno più aggiornamenti finché non ricolleghi.", "Sì, scollega"))) return; online.clearCfg(); render(); },
   onforget: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); if (!(await confirmBox("Rimuovere questo iscritto?", `${c?.nome}: cancello nome, email e consensi online. Lo storico dei punti resta, senza dati personali.`, "Sì, rimuovi"))) return; if ((await run(() => g.forgetMember(d.id))) !== undefined) { toast("Rimosso"); online.sync().then(render).catch(() => {}); render(); } },
   newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN — lascia VUOTO: lo sceglie la persona al primo accesso", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
@@ -418,11 +445,11 @@ const ACT = {
   backup: async () => {
     const json = await run(() => g.exportBackup()); if (!json) return;
     const name = `backup-nd-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, file = new File([json], name, { type: "application/json" });
-    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Backup Night and Day" }); ab.noteFileSaved(); toast("Backup salvato 💾"); return render(); } }
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Backup Night and Day" }); ab.noteFileSaved(); toast("Backup salvato "); return render(); } }
     catch (e) { if (e.name === "AbortError") return; } // annullato dall'utente
-    await download(name, json); ab.noteFileSaved(); toast("Backup scaricato 💾"); render();
+    await download(name, json); ab.noteFileSaved(); toast("Backup scaricato "); render();
   },
-  cloudnow: async () => { toast("Salvo su Drive…"); const ok = await ab.cloudBackup({ force: true }); toast(ok ? "Salvato su Drive ☁️" : "Non riuscito: " + (ab.status().cloudError || "controlla internet"), !ok); render(); },
+  cloudnow: async () => { toast("Salvo su Drive…"); const ok = await ab.cloudBackup({ force: true }); toast(ok ? "Salvato su Drive " : "Non riuscito: " + (ab.status().cloudError || "controlla internet"), !ok); render(); },
   gentoken: () => { const a = crypto.getRandomValues(new Uint8Array(18)); const t = [...a].map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join(""); const f = document.querySelector("form[data-form=cloud] [name=token]"); f.type = "text"; f.value = t; toast("Codice generato: copialo anche nello script di Google"); },
   resetall: async () => {
     const v = await ask("Azzerare TUTTO?", [{ name: "w", label: "Per confermare scrivi: AZZERA" }, { name: "pin", label: "Il tuo PIN", type: "password", mode: "numeric" }], "Azzera tutto", "Verranno cancellati clienti, punti, buoni, premi e utenti. Ti scarico prima una copia di sicurezza.");
@@ -461,12 +488,12 @@ document.addEventListener("submit", async (e) => {
     try { const code = await g.createFirstAdmin(d.nome, d.pin); await g.login(g.data.users[0].id, d.pin); S.recovery = { code }; render(); } catch (x) { showErr(x.message); }
   } else if (f.dataset.form === "cloud") {
     ab.setCloud(d.url, d.token); if (!ab.cloudConfigured) { toast("Scrivi indirizzo e codice", true); return render(); }
-    try { await ab.ping(); toast("Collegamento riuscito ✅"); ab.markChange(); ab.run({ force: true }).then(render); } catch (x) { toast(x.message, true); }
+    try { await ab.ping(); toast("Collegamento riuscito "); ab.markChange(); ab.run({ force: true }).then(render); } catch (x) { toast(x.message, true); }
     render();
   } else if (f.dataset.form === "online") {
     online.setCfg(d); if (!online.configured) { toast("Compila tutti i campi", true); return render(); }
     const m = await online.test(); if (m) { toast(m, true); return render(); }
-    toast("Collegamento riuscito ✅"); online.sync().then(render).catch(() => {}); render();
+    toast("Collegamento riuscito "); online.sync().then(render).catch(() => {}); render();
   } else if (f.dataset.form === "settings") { if ((await run(() => g.saveSettings(d))) !== undefined) toast("Impostazioni salvate"); render(); }
 });
 

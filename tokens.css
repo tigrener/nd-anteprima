@@ -1,0 +1,28 @@
+/* ===== Night and Day Claudi — design tokens (stile "Minimal Premium Dark / Red") =====
+   Unica fonte di verità dei colori, delle misure e dei caratteri: gestionale (style.css) e area clienti (c/stile.css) la usano entrambi.
+   Regole: sfondo nero/antracite, un solo colore distintivo (rosso), testo bianco/grigio chiaro, bordi sottili, ombre rosse molto discrete.
+   Contrasto verificato (WCAG AA): testo su sfondo ≥ 7:1, testo bianco sul rosso ≥ 4.9:1. Non usare colori fuori da questa lista. */
+:root{
+  --bg:#070205;          /* nero profondo: sfondo pagina */
+  --bg2:#0d0407;         /* barra in alto, campi di inserimento */
+  --card:#150609;        /* antracite: schede e tessere */
+  --card2:#220a10;       /* antracite chiaro: pulsanti secondari, righe attive */
+  --line:#3a1119;        /* bordi sottili */
+  --tx:#f7f2f3;          /* testo principale */
+  --mut:#b8a5a9;         /* testo secondario */
+  --red:#d3122a;         /* rosso Night and Day (pulsante principale) */
+  --red2:#ff3b4f;        /* rosso acceso (evidenze, numeri, focus) */
+  --red-soft:rgba(255,59,79,.14);
+  --glow:0 0 0 1px rgba(255,61,77,.35),0 6px 22px rgba(215,26,43,.22);   /* luminosità rossa discreta */
+  --ok:#35c47c;          /* conferme */
+  --warn:#f2a93b;        /* attenzione / buoni gialli (contatore interno) */
+  --bad:#ff6b73;         /* errori */
+  --surf:linear-gradient(160deg,#1c0910 0%,#0f0407 100%);   /* superficie bordeaux scuro delle schede */
+  --glowbg:radial-gradient(1100px 480px at 78% -8%,rgba(215,18,42,.24),transparent 62%);   /* alone rosso discreto sullo sfondo */
+  --r:16px;              /* angoli schede */
+  --r2:12px;             /* angoli pulsanti e campi */
+  --s1:6px;--s2:10px;--s3:16px;--s4:24px;--s5:36px;   /* spaziature */
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --gold:var(--warn);    /* nome vecchio, mantenuto per compatibilità */
+}

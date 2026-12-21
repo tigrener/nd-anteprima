@@ -1,22 +1,26 @@
+/* Area clienti e gestione coupon — stesso design system del gestionale (../tokens.css) */
 *{box-sizing:border-box}
-body{margin:0;font:18px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f4f3fb;color:#1b1a33}
-header{display:flex;gap:12px;align-items:center;background:#14122b;color:#fff;padding:12px 16px}
-header img{border-radius:50%;background:#fff}header small{color:#b6b3dd}
+body{margin:0;font:17px/1.45 var(--font);background:var(--glowbg),var(--bg);background-attachment:fixed;color:var(--tx);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+header{display:flex;gap:12px;align-items:center;background:var(--bg2);border-bottom:1px solid var(--line);padding:12px 16px;box-shadow:0 1px 0 rgba(215,26,43,.35)}
+header img{border-radius:50%;border:1px solid var(--line);background:#fff;width:46px;height:46px}header small{color:var(--mut)}header b{letter-spacing:-.01em}
 main{max-width:560px;margin:0 auto;padding:16px}
-.card{background:#fff;border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 1px 4px #0002}
-h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 8px}
-.punti{font-size:44px;font-weight:800;color:#14122b;line-height:1.1}
-.mut{color:#5d5a82;font-size:15px}
-label{display:block;margin:12px 0 4px;font-weight:600}
-input[type=text],input[type=email]{width:100%;font-size:18px;padding:12px;border:2px solid #bdb9e6;border-radius:10px}
-.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-weight:400}
-.chk input{width:26px;height:26px;flex:none;margin-top:2px}
-button{display:block;width:100%;min-height:52px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#14122b;color:#fff;margin:10px 0 0;padding:12px}
-button.sec{background:#e6e4f7;color:#14122b}button.bad{background:#fff;color:#a01b1b;border:2px solid #a01b1b}
-.err{background:#fde8e8;color:#7a1212;border-radius:10px;padding:12px;margin:0 0 14px}
-.ok{background:#e4f6ea;color:#0d5a2a;border-radius:10px;padding:12px;margin:0 0 14px}
-.riga{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eceaf8}.riga:last-child{border:0}
-.tag{font-weight:700;font-size:14px;padding:3px 9px;border-radius:99px;background:#e6e4f7;white-space:nowrap}
-.tag.v{background:#d6f3e0;color:#0d5a2a}.tag.x{background:#fde8e8;color:#7a1212}.tag.u{background:#fff0cf;color:#7a5200}
-footer{text-align:center;padding:16px;font-size:14px}footer a{color:#5d5a82}
-.qrc{background:#fff;padding:8px;border-radius:10px;border:1px solid #eceaf8;display:inline-block}.qrc svg{width:min(260px,100%);height:auto;display:block}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 14px}
+h1{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:19px;font-weight:700;margin:0 0 10px}
+a{color:var(--red2)}
+.punti{font-size:46px;font-weight:800;color:var(--red2);line-height:1.1;letter-spacing:-.02em}
+.mut{color:var(--mut);font-size:15px}
+label{display:block;margin:14px 0 6px;font-weight:600;color:var(--mut);font-size:13px;letter-spacing:.05em;text-transform:uppercase}
+input[type=text],input[type=email],input[type=password],input[type=date]{width:100%;font:inherit;padding:12px;border:1px solid var(--line);background:var(--bg2);color:var(--tx);border-radius:var(--r2);min-height:52px}
+input:focus{outline:2px solid var(--red2);outline-offset:1px;border-color:var(--red2)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-weight:400;text-transform:none;letter-spacing:0;font-size:16px;color:var(--tx)}
+.chk input{width:26px;height:26px;flex:none;margin-top:2px;accent-color:var(--red)}
+button{display:block;width:100%;min-height:52px;font:inherit;font-weight:700;border:1px solid var(--red2);border-radius:var(--r2);background:var(--red);color:#fff;margin:10px 0 0;padding:12px;cursor:pointer;box-shadow:var(--glow)}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.sec{background:var(--card2);border-color:var(--line);color:var(--tx);box-shadow:none}button.bad{background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none}
+.err{background:rgba(255,107,115,.12);border:1px solid rgba(255,107,115,.45);border-left:4px solid var(--bad);color:var(--tx);border-radius:var(--r2);padding:12px;margin:0 0 14px}
+.ok{background:rgba(53,196,124,.12);border:1px solid rgba(53,196,124,.4);border-left:4px solid var(--ok);color:var(--tx);border-radius:var(--r2);padding:12px;margin:0 0 14px}
+.riga{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.riga:last-child{border:0}
+.tag{font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
+.tag.v{background:rgba(53,196,124,.14);border-color:rgba(53,196,124,.4);color:var(--ok)}.tag.x{background:rgba(255,107,115,.14);border-color:rgba(255,107,115,.4);color:var(--bad)}.tag.u{background:rgba(242,169,59,.14);border-color:rgba(242,169,59,.4);color:var(--warn)}
+footer{text-align:center;padding:16px;font-size:14px}footer a{color:var(--mut)}
+.qrc{background:#fff;padding:10px;border-radius:var(--r2);display:inline-block}.qrc svg{width:min(260px,100%);height:auto;display:block}
