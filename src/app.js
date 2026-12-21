@@ -4,16 +4,18 @@ import { AutoBackup, IdbSnapStore } from "./backup.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { voucherUrl as vUrl, parseVoucherCode } from "./link.js";
 import { inLettere } from "./lettere.js";
+import { Online } from "./online.js";
 
 const g = new Gestionale(new IdbDb());
 const ov = (k, d) => Number(localStorage.getItem(k) || d); // (nd_*_ms: solo per i test automatici)
 const ab = new AutoBackup(g, { storage: localStorage, snaps: new IdbSnapStore(), debounceMs: ov("nd_debounce_ms", 20000), minSnap: ov("nd_minsnap_ms", 600000), minCloud: ov("nd_mincloud_ms", 120000) });
 // più finestre sullo stesso iPad (Safari + icona Home): avviso reciproco quando una cambia i dati
 const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("nd-gestionale") : null;
-g.onChange = () => { ab.markChange(); bc?.postMessage("cambiato"); }; // ogni modifica → backup automatico dopo una pausa + avviso alle altre finestre
+g.onChange = () => { online.touch(); ab.markChange(); bc?.postMessage("cambiato"); }; // ogni modifica → backup automatico dopo una pausa + avviso alle altre finestre
 if (bc) bc.onmessage = () => g.refresh().then(() => { if (!S.recovery && !(S.view === "scan" && !S.p.res)) render(); }).catch(() => {});
 const $app = document.getElementById("app");
 const S = { view: "home", p: {}, pin: "", loginUser: null, recovery: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
+const online = new Online(g); window.__online = online;
 window.__g = g; // per i test automatici
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -110,7 +112,18 @@ function vHome() {
   ${B("catalogo", "🎁 Catalogo premi", `${g.listPrizes().length} premi`)}
   ${B("inventario", "📦 Inventario", g.lowStock().length ? `⚠️ ${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
   ${B("guida", "❓ Guida", "Come si usa, passo passo")}
-  ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>`;
+  ${isA ? B("online", "🌐 Clienti online", online.configured ? online.line() : "Conto sul telefono dei clienti") : ""}
+  ${isA ? B("impostazioni", "⚙️ Impostazioni", "Utenti, conversione, backup") : ""}</div>${online.note() ? `<p class="mut" style="text-align:center">${esc(online.note())}</p>` : ""}`;
+}
+function vOnline() {
+  const c = online.cfg, iscritti = g.data.customers.filter((x) => x.uid);
+  const rich = online.status.richiesteNuove ? `<div class="card sub">⏳ ${online.status.richiesteNuove} nuova/e iscrizione/i in attesa: entra con il tuo PIN e tocca <b>Sincronizza ora</b>.</div>` : "";
+  return `${top("Clienti online")}<div class="card"><h2>Stato</h2><p>${esc(online.line())}</p><p class="mut" style="font-size:14px">Il gestionale funziona sempre anche senza Internet: questo serve solo ai clienti per vedere punti e premi sul telefono.</p>
+   ${online.configured ? `<button class="btn pri" data-act="onsync">🔄 Sincronizza ora</button>` : ""}</div>${rich}
+  <div class="card"><h2>Clienti iscritti (${iscritti.length})</h2>${iscritti.length ? `<table>${iscritti.map((x) => `<tr><td><b>${esc(x.nome)}</b><br><span class="mut">${x.consensoOfferte ? "accetta le offerte" : "senza offerte"} · ${fmt(g.balance(x.id))} punti</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="onforget" data-id="${x.id}">Rimuovi</button></td></tr>`).join("")}</table>` : `<p class="mut">Ancora nessun iscritto.</p>`}</div>
+  <div class="card"><h2>Collegamento al servizio gratuito</h2><p class="mut">Come ottenere questi dati: <b>docs/FIDELIZZAZIONE.md</b>. Restano solo su questo iPad.</p>
+   <form data-form="online"><label>Nome del progetto</label><input name="projectId" value="${esc(c.projectId)}" autocomplete="off" autocapitalize="off"><label>Chiave pubblica (apiKey)</label><input name="apiKey" value="${esc(c.apiKey)}" autocomplete="off" autocapitalize="off"><label>Email dell'operatore</label><input name="email" type="email" value="${esc(c.email)}" autocomplete="off" autocapitalize="off"><label>Password dell'operatore</label><input name="password" type="password" value="${esc(c.password)}" autocomplete="off">
+   <div class="row" style="margin-top:12px"><button class="btn pri">Salva e prova il collegamento</button>${online.configured ? `<button type="button" class="btn ghost" data-act="onclear">Scollega</button>` : ""}</div></form></div>`;
 }
 function riqCard(r, canAdmin) {
   const v = r.voucherId ? g.data.vouchers.find((x) => x.id === r.voucherId) : null;
@@ -166,7 +179,7 @@ function vStorico() {
 }
 function vImpostazioni() {
   const s = g.settings;
-  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato (facoltativa)</label><input name="emailBuono" type="email" value="${esc(s.emailBuono ?? "")}" placeholder="nome@esempio.it" autocomplete="off"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
+  return `${top("Impostazioni")}<div class="card"><h2>Attività e punti</h2><form data-form="settings"><label>Nome attività</label><input name="nomeAttivita" value="${esc(s.nomeAttivita)}"><label>Quanti punti per 1 euro (uso interno: non viene mai mostrato)</label><input name="puntiPerEuro" type="number" inputmode="numeric" value="${s.puntiPerEuro}"><label>I buoni scadono dopo… giorni (0 = mai)</label><input name="scadenzaGiorni" type="number" inputmode="numeric" value="${s.scadenzaGiorni}"><label>Email sul buono stampato (facoltativa)</label><input name="emailBuono" type="email" value="${esc(s.emailBuono ?? "")}" placeholder="nome@esempio.it" autocomplete="off"><label>Scritta in fondo al buono stampato</label><input name="testoBuono" value="${esc(s.testoBuono ?? "")}"><label>Invito per i clienti sul buono stampato</label><input name="testoInvito" value="${esc(s.testoInvito ?? "")}"><label>Euro spesi per 1 buono omaggio (uso interno)</label><input name="euroPerFish" type="number" inputmode="numeric" value="${s.euroPerFish ?? 5}"><p><button class="btn pri">Salva</button></p></form></div>
   <div class="card"><div class="row"><h2 style="margin:0">Utenti</h2><span class="sp"></span><button class="btn pri sm" data-act="newuser">➕ Aggiungi</button></div><table>${g.data.users.map((u) => `<tr><td><b>${esc(u.nome)}</b> <span class="mut">${u.ruolo === "admin" ? "amministratore" : "operatore"}${!u.pinHash ? " · deve scegliere il PIN" : ""}${u.attivo ? "" : " · disattivato"}</span></td><td style="text-align:right"><button class="btn sm ghost" data-act="pinuser" data-id="${u.id}">Cambia PIN</button> <button class="btn sm ghost" data-act="toggleuser" data-id="${u.id}">${u.attivo ? "Disattiva" : "Riattiva"}</button></td></tr>`).join("")}</table></div>
   <div class="card"><h2>Backup</h2>
    <p class="mut">Ultimo backup al sicuro: <b>${ago(Math.max(ab.status().lastFile, ab.status().lastCloud))}</b>${ab.status().cloud ? " (Drive automatico attivo)" : ""}</p>
@@ -276,7 +289,7 @@ function vGuida() {
    <li>Non usare l'app su un altro iPad o telefono per i dati veri: ognuno ha i suoi.</li>
    <li>Non dire a nessuno il tuo PIN.</li></ul></div>`;
 }
-const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, guida: vGuida, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni };
+const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, guida: vGuida, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni, online: vOnline };
 function render() {
   let html;
   if (S.recovery) html = vRecovery();
@@ -378,6 +391,9 @@ const ACT = {
     try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }
   },
+  onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
+  onclear: async () => { if (!(await confirmBox("Scollegare?", "I clienti non vedranno più aggiornamenti finché non ricolleghi.", "Sì, scollega"))) return; online.clearCfg(); render(); },
+  onforget: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); if (!(await confirmBox("Rimuovere questo iscritto?", `${c?.nome}: cancello nome, email e consensi online. Lo storico dei punti resta, senza dati personali.`, "Sì, rimuovi"))) return; if ((await run(() => g.forgetMember(d.id))) !== undefined) { toast("Rimosso"); online.sync().then(render).catch(() => {}); render(); } },
   newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN — lascia VUOTO: lo sceglie la persona al primo accesso", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },
   pinuser: async (d) => { const v = await ask("Nuovo PIN", [{ name: "pin", label: "PIN (4-8 numeri)", type: "password", mode: "numeric" }]); if (!v) return; await run(() => g.changePin(d.id, v.pin)).then((r) => r !== undefined && toast("PIN cambiato")); },
   toggleuser: async (d) => { const u = g.data.users.find((x) => x.id === d.id); await run(() => g.setUserActive(d.id, !u.attivo)); render(); },
@@ -429,6 +445,10 @@ document.addEventListener("submit", async (e) => {
     ab.setCloud(d.url, d.token); if (!ab.cloudConfigured) { toast("Scrivi indirizzo e codice", true); return render(); }
     try { await ab.ping(); toast("Collegamento riuscito ✅"); ab.markChange(); ab.run({ force: true }).then(render); } catch (x) { toast(x.message, true); }
     render();
+  } else if (f.dataset.form === "online") {
+    online.setCfg(d); if (!online.configured) { toast("Compila tutti i campi", true); return render(); }
+    const m = await online.test(); if (m) { toast(m, true); return render(); }
+    toast("Collegamento riuscito ✅"); online.sync().then(render).catch(() => {}); render();
   } else if (f.dataset.form === "settings") { if ((await run(() => g.saveSettings(d))) !== undefined) toast("Impostazioni salvate"); render(); }
 });
 
@@ -441,6 +461,7 @@ const vErroreAvvio = (e) => `<h1>L'app non riesce a partire</h1><div class="card
   if (navigator.storage?.persist) navigator.storage.persist().then((v) => { S.persisted = v; }).catch(() => {});
   window.addEventListener("online", () => ab.run().then(() => S.view === "home" && g.user && render()).catch(() => {}));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") ab.run().catch(() => {}); });
+  online.start(() => { if (S.view === "online" || S.view === "home") render(); });
   ab.run().catch(() => {}); // all'avvio: se c'è qualcosa da salvare, lo salva
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   render(); window.__ndAvviata = true;

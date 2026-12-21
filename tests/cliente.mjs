@@ -6,13 +6,15 @@ const req = createRequire(import.meta.url), _pw = req("playwright"), engine = pr
 const axePath = req.resolve("axe-core/axe.min.js"), BASE = "http://localhost:8765/", ok = (m) => console.log("✔", m);
 const key = (c) => crypto.createHash("sha256").update(c.toUpperCase().replace(/[^A-Z0-9]/g, "")).digest("hex");
 const F = (o) => ({ fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? { stringValue: v } : typeof v === "boolean" ? { booleanValue: v } : v === null ? { nullValue: null } : Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ mapValue: F(x) })) } } : { integerValue: String(v) }])) });
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS" };
 const b = await engine.launch();
 
 function finto(seed = {}) {
   const docs = new Map(Object.entries(seed)), log = { mail: 0, scritture: [] }; let modo = "ok";
   const handler = async (route) => {
     const u = new URL(route.request().url()), m = route.request().method(), body = route.request().postData() || "";
-    const j = (o, s = 200) => route.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
+    const j = (o, s = 200) => route.fulfill({ status: s, contentType: "application/json", headers: CORS, body: JSON.stringify(o) });
+    if (m === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (modo === "429") return j({ error: { status: "RESOURCE_EXHAUSTED" } }, 429);
     if (u.host.startsWith("identitytoolkit")) { if (u.pathname.includes("sendOobCode")) { log.mail++; return j({ email: "x" }); } return j({ localId: "u1", idToken: "T", refreshToken: "R", expiresIn: "3600", email: JSON.parse(body).email }); }
     const p = decodeURIComponent(u.pathname.split("/documents/")[1] || "");

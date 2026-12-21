@@ -38,8 +38,11 @@ export class CloudClient {
     } finally { clearTimeout(to); }
   }
   async signIn() {
-    const r = await this.#call(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(this.apiKey)}`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: this.email, password: this.password, returnSecureToken: true }) });
+    let r;
+    try {
+      r = await this.#call(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(this.apiKey)}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: this.email, password: this.password, returnSecureToken: true }) });
+    } catch (e) { if (e.code === "altro") throw new CloudError("permesso", "Email o password non valide"); throw e; } // Firebase risponde 400 se i dati sono sbagliati
     const j = await r.json(); this.token = j.idToken; this.exp = this.now() + (Number(j.expiresIn || 3600) - 60) * 1000;
   }
   async #auth() { if (!this.token || this.now() >= this.exp) { this.pending ||= this.signIn().finally(() => { this.pending = null; }); await this.pending; } return { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" }; }

@@ -221,7 +221,7 @@ export class Gestionale {
     if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
     await this.#tx((t) => {
       const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
-      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim(), emailBuono: String(p.emailBuono ?? old.emailBuono ?? "").trim() };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim(), emailBuono: String(p.emailBuono ?? old.emailBuono ?? "").trim(), testoInvito: String(p.testoInvito ?? old.testoInvito ?? "").trim() };
       t.put("settings", n);
       this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
     });
