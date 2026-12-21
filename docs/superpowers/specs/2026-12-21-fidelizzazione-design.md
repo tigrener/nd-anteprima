@@ -1,0 +1,50 @@
+# Fidelizzazione clienti – progetto (bozza per approvazione)
+
+Stato: **BOZZA, non approvata. Non si scrive codice finché Riccardo non approva.**
+Data: 2026-12-21
+
+## 1. Obiettivo
+Il cliente che ha un buono stampato può, da casa, scansionare il QR sul buono, iscriversi (nome + email) e avere un **conto sul telefono**: punti, storico buoni, catalogo premi, **coupon** (offerte). Il gestionale sull'iPad resta l'unica autorità: **i clienti non possono mai modificare punti, buoni o coupon**.
+
+## 2. Principi non negoziabili
+1. **Il lavoro in giostra non si ferma mai.** Scansione, punti, premi e coupon funzionano senza Internet, come oggi. La parte online è solo uno *specchio in sola lettura* + iscrizioni.
+2. **Solo l'iPad scrive** punti/buoni/coupon-usati. Il cliente ha accesso in sola lettura ai propri dati (regole di sicurezza del database).
+3. **Nessun euro, nessun prezzo, nessuna "fish/buono omaggio"** mai visibili al cliente. I coupon per il cliente si chiamano "coupon".
+4. **Costo 0 €**: solo piani gratuiti, nessuna carta di credito. Se una quota finisce, il servizio online si ferma, il gestionale no.
+5. **Privacy**: dati minimi (nome, email), due consensi separati (conto; offerte via email), link di disiscrizione in ogni email.
+6. **Nessuna pubblicazione in produzione senza conferma esplicita di Riccardo.**
+
+## 3. Scelte tecniche (da approvare)
+- **Database online**: Firebase (piano Spark, gratis) – Firestore + Authentication con link via email (senza password; prova anche che l'email è del cliente).
+- **Niente Cloud Functions** (richiedono piano a pagamento).
+- **Scritture dall'iPad**: tramite un account "operatore" il cui segreto resta solo sul dispositivo; le regole Firestore permettono scrittura solo a quell'account e al cliente solo la propria iscrizione/consensi.
+- **Pagina cliente**: pagina statica su GitHub Pages (stesso sito, percorso separato), leggera, senza dati sensibili nel codice.
+- **Email di offerte**: Brevo (gratis, 300/giorno). Elenco iscritti consenzienti esportato dall'iPad; disiscrizioni riportate nel gestionale. Con pochi iscritti il limite non è un problema; se serve si inviano a gruppi.
+- **QR sul buono** = link alla pagina cliente con codice buono (non contiene punti; i punti si leggono dal database dopo l'accesso).
+
+## 4. Flussi
+**Iscrizione (cliente, da casa):** scansiona QR del buono → pagina "Il tuo buono" → inserisce nome + email, spunta consenso conto (obbligatorio) e consenso offerte (facoltativo) → riceve email di conferma con link → conto attivo; il buono scansionato viene agganciato al suo conto.
+**Conto (cliente):** punti, storico/stato buoni, catalogo (foto, nome, punti, "disponibile / ultimi pezzi / esaurito", senza numeri esatti né euro), coupon attivi con QR. Indicato "aggiornato alle ore …".
+**Riscatto (solo iPad):** invariato, mai online.
+**Coupon:** titolo, testo, date di validità, un uso per cliente. Cliente mostra QR → iPad scansiona → "coupon valido" → l'operatore dà il vantaggio a mano → iPad lo segna usato. L'iPad scarica i coupon attivi quando ha rete e li valida anche offline. Nessun calcolo di prezzi.
+**Sincronizzazione:** l'iPad, quando online, aggiorna lo specchio (punti, buoni, catalogo, coupon usati) ed esegue la coda di aggiornamenti arretrati. Se offline, accumula e riprova.
+
+## 5. Fasi
+1. Pagina QR + iscrizione + conto (punti, buoni, catalogo) + sync iPad→online.
+2. Coupon (creazione sull'iPad/admin, QR cliente, validazione e uso sull'iPad).
+3. Email offerte (export per Brevo, gestione disiscrizioni).
+
+## 6. Rischi e mitigazioni
+- *Quota gratuita superata* → servizio online si ferma, gestionale no; pagina mostra messaggio; monitoraggio utilizzo.
+- *Segreto operatore sull'iPad* → mai nel codice pubblico (repo è pubblico); inserito a mano, incluso nei backup solo se cifrato/escluso (da decidere in fase 1).
+- *Cliente vede punti vecchi se iPad offline* → orario di aggiornamento visibile.
+- *Dati personali* → informativa privacy e titolare del trattamento da compilare con i dati dell'attività; consigliata revisione di un consulente prima del lancio.
+- *Cambio condizioni piano gratuito Firebase* → da riverificare prima di iniziare.
+
+## 7. Punti ancora aperti
+- Dati del titolare del trattamento per l'informativa (nome attività, indirizzo, email).
+- Se i coupon si creano solo da iPad (admin) o anche dal computer.
+- Verifica condizioni attuali Firebase Spark.
+
+## 8. Test previsti
+Regole Firestore (il cliente non può scrivere punti/buoni), test iPad offline→online (coda), invarianti esistenti, nessun euro/fish nelle pagine cliente, audit segreti nel repo pubblico.
