@@ -19,3 +19,4 @@ button.sec{background:#e6e4f7;color:#14122b}button.bad{background:#fff;color:#a0
 .tag{font-weight:700;font-size:14px;padding:3px 9px;border-radius:99px;background:#e6e4f7;white-space:nowrap}
 .tag.v{background:#d6f3e0;color:#0d5a2a}.tag.x{background:#fde8e8;color:#7a1212}.tag.u{background:#fff0cf;color:#7a5200}
 footer{text-align:center;padding:16px;font-size:14px}footer a{color:#5d5a82}
+.qrc{background:#fff;padding:8px;border-radius:10px;border:1px solid #eceaf8;display:inline-block}.qrc svg{width:min(260px,100%);height:auto;display:block}

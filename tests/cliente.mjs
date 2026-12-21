@@ -79,6 +79,34 @@ srv = finto({ [`rifiutate/${K}`]: F({ uid: "u1", motivo: "Buono già collegato a
 await p.goto(`${BASE}c/#b=${COD}`).catch(() => {}); await p.evaluate(() => { localStorage.setItem("nd_c_email", "m@example.it"); localStorage.setItem("nd_c_pend", JSON.stringify({ nome: "M", email: "m@example.it", consensoOfferte: false, key: "" })); });
 await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelector("text=già collegato a un altro conto"); assert.doesNotMatch(await testo(p), /Quasi fatto/); ok("buono rifiutato: spiegazione chiara al cliente"); await ctx.close();
 
+
+// ---- coupon nel conto del cliente ----
+{
+  const now = Date.now(), GG = 86400000, PROF = (on) => F({ nome: "Marco", email: "m@example.it", consensoConto: true, consensoOfferte: on, ts: 1 });
+  srv = finto({ "membri/u1": F({ nome: "Marco", punti: 100, buoni: [], aggiornato: now }), "profili/u1": PROF(true), ...premi,
+    "coupon/cp1": F({ titolo: "Giro alla ruota gratis", testo: "Un giro gratuito alla ruota", da: now - GG, a: now + GG, attivo: true }),
+    "coupon/cp2": F({ titolo: "Gettone omaggio", testo: "Un gettone", da: now - GG, a: now + GG, attivo: true }),
+    "coupon/cp3": F({ titolo: "Coupon scaduto", testo: "x", da: now - 5 * GG, a: now - GG, attivo: true }),
+    "coupon/cp4": F({ titolo: "Coupon spento", testo: "x", da: now - GG, a: now + GG, attivo: false }),
+    "usi/cp2_u1": F({ uid: "u1", couponId: "cp2", ts: now }) });
+  ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/`); await p.evaluate(() => localStorage.setItem("nd_c_sess", JSON.stringify({ uid: "u1", email: "m@example.it", idToken: "T", refreshToken: "R", exp: Date.now() + 3600000 })));
+  await p.goto(`${BASE}c/`); await p.waitForSelector("text=I tuoi coupon"); t = await testo(p);
+  assert.match(t, /Giro alla ruota gratis/); assert.match(t, /Gettone omaggio/); assert.match(t, /Già usato/); assert.doesNotMatch(t, /Coupon scaduto|Coupon spento/); assert.doesNotMatch(t, /fish|euro|€/i); ok("coupon: solo quelli attivi e nelle date; quello usato è segnato");
+  assert.equal(await p.locator(".qrc svg").count(), 1); ok("un QR solo, per il coupon ancora da usare");
+  await p.addScriptTag({ path: req.resolve("../src/vendor/jsQR.js") }).catch(async () => { await p.addScriptTag({ path: new URL("../src/vendor/jsQR.js", import.meta.url).pathname }); });
+  const dec = await p.evaluate(async () => { const svg = document.querySelector(".qrc svg"); const img = new Image(); await new Promise((r) => { img.onload = r; img.src = "data:image/svg+xml;utf8," + encodeURIComponent(new XMLSerializer().serializeToString(svg)); }); const c = document.createElement("canvas"); c.width = c.height = 500; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 500, 500); x.drawImage(img, 0, 0, 500, 500); const im = x.getImageData(0, 0, 500, 500); return window.jsQR(im.data, 500, 500)?.data || null; });
+  assert.equal(dec, `${BASE}c/#k=cp1.u1`); ok("il QR contiene il coupon e il cliente: " + dec);
+  await p.setViewportSize({ width: 360, height: 800 }); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "scorrimento orizzontale sul conto con coupon");
+  await p.addScriptTag({ path: axePath }); const ax = await p.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }));
+  assert.deepEqual(ax.violations.filter((v) => ["critical", "serious"].includes(v.impact)).map((v) => v.id), [], "accessibilità conto con coupon"); ok("conto con coupon a 360 px: nessuno scorrimento orizzontale, accessibilità ok");
+  // ritiro del consenso dalle offerte
+  await p.click("text=Non voglio più ricevere offerte"); await p.waitForSelector("text=Offerte non attive");
+  assert.equal(srv.docs.get("profili/u1").fields.consensoOfferte.booleanValue, false); assert.equal(srv.docs.get("profili/u1").fields.consensoConto.booleanValue, true); ok("consenso alle offerte ritirato (il conto resta)");
+  assert.equal(await p.locator("text=Giro alla ruota gratis").count(), 0); ok("senza consenso i coupon non si vedono");
+  await p.click("text=Attiva le offerte"); await p.waitForSelector("text=I tuoi coupon"); assert.equal(srv.docs.get("profili/u1").fields.consensoOfferte.booleanValue, true); ok("consenso riattivato dal cliente");
+  assert.deepEqual(p.errs, []); await ctx.close();
+}
+
 // (e) link aperto su un altro telefono: chiede l'email
 srv = finto(); ({ ctx, p } = await pagina(srv)); await p.goto(`${BASE}c/?b=${K}&oobCode=OOB&mode=signIn`); await p.waitForSelector("text=Conferma la tua email"); ok("link su telefono diverso: chiede di riscrivere l'email"); await ctx.close();
 

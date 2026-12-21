@@ -1,5 +1,7 @@
 // Pagina del cliente. Solo lettura dei propri dati: i punti si modificano SOLO dall'iPad della giostra.
 import CONFIG from "./config.js";
+import qrcode from "../src/vendor/qrcode.mjs";
+import { couponUrl } from "../src/link.js";
 const CFG = window.__ND_CFG || CONFIG; // window.__ND_CFG: solo per le prove automatiche
 const FS = () => `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(CFG.projectId)}/databases/(default)/documents`;
 const KEY = () => encodeURIComponent(CFG.apiKey);
@@ -138,8 +140,8 @@ async function collega(key, dati, silenzioso) {
 async function vConto() {
   const s = sess(); if (!s) return vEntra();
   show(h("p", {}, "Carico il tuo conto…"));
-  let m, cat, rif;
-  try { [m, cat] = await Promise.all([getDoc(`membri/${s.uid}`), listDocs("catalogo")]); } catch (e) { return show(errBox(e), h("button", { onclick: () => vConto() }, "Riprova")); }
+  let m, cat, rif, prof;
+  try { [m, cat, prof] = await Promise.all([getDoc(`membri/${s.uid}`), listDocs("catalogo"), getDoc(`profili/${s.uid}`)]); } catch (e) { return show(errBox(e), h("button", { onclick: () => vConto() }, "Riprova")); }
   const k = [];
   if (!m) {
     const ultimo = LS.getItem("nd_c_key"); if (ultimo) try { rif = await getDoc(`rifiutate/${ultimo}`); } catch { /* non importante */ }
@@ -149,11 +151,35 @@ async function vConto() {
     k.push(h("div", { class: "card" }, h("p", { class: "mut" }, `Ciao ${m.nome}`), h("div", { class: "punti" }, `${fmt(m.punti)} punti`), h("p", { class: "mut" }, `Ultimo aggiornamento dei punti: ${ora(m.aggiornato)}`)));
     k.push(h("div", { class: "card" }, h("h2", {}, "I tuoi buoni"), ...(m.buoni?.length ? m.buoni.map((b) => h("div", { class: "riga" }, h("span", {}, `${fmt(b.punti)} punti · ${ora(b.emesso)}`), tag(b.stato))) : [h("p", { class: "mut" }, "Non hai ancora buoni.")])));
   }
+  if (m && prof) k.push(await cardOfferte(s.uid, prof));
   const prem = cat.sort((a, b) => a.punti - b.punti || a.nome.localeCompare(b.nome));
   k.push(h("div", { class: "card" }, h("h2", {}, "Catalogo premi"), ...(prem.length ? prem.map((p) => h("div", { class: "riga" }, h("span", {}, p.nome, h("br"), h("span", { class: "mut" }, `${fmt(p.punti)} punti`)), h("span", { class: "tag " + (p.disp === "esaurito" ? "x" : p.disp === "ultimi" ? "u" : "v") }, DISP[p.disp] || ""))) : [h("p", { class: "mut" }, "Il catalogo arriverà presto.")]), h("p", { class: "mut" }, "I premi si ritirano di persona in giostra.")));
   k.push(h("button", { class: "sec", onclick: () => { setSess(null); LS.removeItem("nd_c_pend"); vEntra(); } }, "Esci"));
   k.push(h("button", { class: "bad", onclick: () => cancella() }, "Cancella il mio conto"));
   show(...k);
+}
+// ---------- coupon (solo per chi ha dato il consenso alle offerte) ----------
+function qrCoupon(id, uid) {
+  const q = qrcode(0, "M"); q.addData(couponUrl(id, uid, new URL("../", location.href).href)); q.make();
+  const d = h("div", { class: "qrc", role: "img", "aria-label": "QR del coupon da mostrare in giostra" }); d.innerHTML = q.createSvgTag(4, 4); return d; // SVG generato qui, senza testi dell'utente
+}
+async function setOfferte(prof, on) {
+  const s = sess();
+  try { await putDoc(`profili/${s.uid}`, { nome: prof.nome, email: prof.email, consensoConto: true, consensoOfferte: on, ts: Date.now() }); vConto(); }
+  catch (e) { show(errBox(e), h("button", { onclick: () => vConto() }, "Indietro")); }
+}
+async function cardOfferte(uid, prof) {
+  if (!prof.consensoOfferte) return h("div", { class: "card" }, h("h2", {}, "Offerte non attive"), h("p", { class: "mut" }, "Se vuoi ricevere coupon e offerte, attivale quando vuoi. Puoi cambiare idea in ogni momento."), h("button", { onclick: () => setOfferte(prof, true) }, "Attiva le offerte"));
+  let lista;
+  try {
+    const ora0 = Date.now(), tutti = (await listDocs("coupon")).filter((c) => c.attivo && (!c.da || ora0 >= c.da) && (!c.a || ora0 <= c.a));
+    lista = await Promise.all(tutti.map(async (c) => ({ ...c, usato: !!(await getDoc(`usi/${c.id}_${uid}`)) })));
+  } catch (e) { return h("div", { class: "card" }, h("h2", {}, "I tuoi coupon"), h("p", { class: "mut" }, msg(e))); }
+  const righe = lista.length ? lista.map((c) => h("div", { class: "riga", style: "display:block" },
+    h("div", { class: "riga", style: "border:0;padding:0" }, h("b", {}, c.titolo), c.usato ? h("span", { class: "tag u" }, "Già usato") : h("span", { class: "tag v" }, "Valido")),
+    h("p", {}, c.testo), h("p", { class: "mut" }, c.a ? `Valido fino al ${new Date(c.a).toLocaleDateString("it-IT")}` : ""),
+    c.usato ? "" : h("div", {}, qrCoupon(c.id, uid), h("p", { class: "mut" }, "Mostra questo QR in giostra: il coupon si usa una sola volta.")))) : [h("p", { class: "mut" }, "Al momento non ci sono coupon attivi. Torna a trovarci!")];
+  return h("div", { class: "card" }, h("h2", {}, "I tuoi coupon"), ...righe, h("button", { class: "sec", onclick: () => setOfferte(prof, false) }, "Non voglio più ricevere offerte"));
 }
 function cancella() {
   show(h("div", { class: "card" }, h("h1", {}, "Cancellare il conto?"), h("p", {}, "Cancelliamo il tuo nome, la tua email e i tuoi consensi. Il tuo storico nella giostra resta senza i tuoi dati personali."),
