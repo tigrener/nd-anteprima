@@ -52,3 +52,14 @@ Il cliente che ha un buono stampato può, da casa, scansionare il QR sul buono, 
 
 ## 8. Test previsti
 Regole Firestore (il cliente non può scrivere punti/buoni), test iPad offline→online (coda), invarianti esistenti, nessun euro/fish nelle pagine cliente, audit segreti nel repo pubblico.
+
+## 9. Fase 2 — Coupon (decisioni di progetto, 21/12/2026)
+Approvato da Riccardo il modello: il cliente mostra un QR dal suo conto, l'iPad lo scansiona, "coupon valido", l'operatore dà il vantaggio a mano, l'iPad lo segna usato. Nessun prezzo, nessun calcolo.
+- **Coupon** = `titolo`, `testo`, validità `da`/`a`, `attivo`. **Un uso per cliente.** Titolo e testo non possono contenere euro/prezzi (la pagina di gestione li rifiuta). I clienti li vedono con il nome "coupon", mai "buoni omaggio".
+- **Chi li vede:** solo gli iscritti che hanno dato il consenso alle offerte (regola di sicurezza lo impone).
+- **Dove stanno:** raccolta online `coupon/{id}` (definizioni). L'iPad le scarica quando ha rete e le tiene in una copia locale (store `settings`, record `coupons`): la validazione funziona **anche offline**.
+- **Uso:** registrato prima sull'iPad (store `settings`, record `couponUsati`, controllo atomico "un uso per cliente", voce nello storico), poi inviato online in `usi/{couponId}_{uid}` così il cliente vede "Usato". Mai online al posto dell'iPad.
+- **QR del cliente:** `…/c/#k=<couponId>.<uid>`. L'iPad controlla: coupon noto, attivo, nelle date, cliente iscritto con consenso offerte, non già usato. Se due persone hanno lo stesso QR (screenshot) l'iPad mostra il nome del cliente per verifica a vista.
+- **Creazione/modifica:** pagina `c/admin.html`, apribile **dal computer e dall'iPad**, con email e password dell'operatore (le stesse dell'iPad). Niente nuovo sistema di accesso; i dati restano online e arrivano all'iPad da soli.
+- **Regole**: `coupon` letto da iscritti con consenso offerte, scritto solo dall'operatore; `usi` letto dal cliente solo per sé (id con il suo uid), scritto solo dall'operatore.
+- Fuori da fase 2: invio email di offerte (fase 3), foto sui coupon, coupon a tempo con ora.
