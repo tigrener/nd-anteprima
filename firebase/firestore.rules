@@ -1,0 +1,61 @@
+rules_version = '2';
+// Regole di sicurezza di Night and Day Claudi. Prima di applicarle sostituisci __OPERATORE_UID__
+// con l'UID dell'utente "operatore" (vedi docs/FIDELIZZAZIONE.md). L'UID non è un segreto.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function operatore() { return request.auth != null && request.auth.uid == "__OPERATORE_UID__"; }
+    function proprio(uid) { return request.auth != null && request.auth.uid == uid; }
+    function profiloOk(d) {
+      return d.keys().hasOnly(['nome', 'email', 'consensoConto', 'consensoOfferte', 'ts'])
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 80
+        && d.email is string && d.email.size() <= 120
+        && d.consensoConto == true && d.consensoOfferte is bool && d.ts is int;
+    }
+
+    // Buoni: chi ha il link può leggere UN buono (non l'elenco). Scrive solo l'iPad (operatore).
+    match /buoni/{key} {
+      allow get: if true;
+      allow list: if operatore();
+      allow write: if operatore();
+    }
+    // Conto del cliente: lo legge solo lui. Scrive solo l'iPad: il cliente NON può mai cambiare punti o buoni.
+    match /membri/{uid} {
+      allow read: if proprio(uid) || operatore();
+      allow write: if operatore();
+    }
+    // Catalogo premi: lo vede chi ha un conto; scrive solo l'iPad.
+    match /catalogo/{id} {
+      allow read: if request.auth != null;
+      allow write: if operatore();
+    }
+    // Profilo e consensi: li scrive e li cancella solo il cliente stesso (e l'iPad può leggerli o toglierli).
+    match /profili/{uid} {
+      allow read: if proprio(uid) || operatore();
+      allow create, update: if proprio(uid) && profiloOk(request.resource.data);
+      allow delete: if proprio(uid) || operatore();
+    }
+    // Richiesta di collegare un buono al proprio conto: il cliente può solo crearla una volta (mai modificarla).
+    match /richieste/{key} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'email', 'consensoOfferte', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.consensoOfferte is bool && request.resource.data.ts is int
+        && exists(/databases/$(database)/documents/profili/$(request.auth.uid));
+      allow read, delete: if operatore();
+    }
+    // Esito delle richieste rifiutate (es. buono già collegato): lo legge chi l'ha chiesta.
+    match /rifiutate/{key} {
+      allow read: if proprio(resource.data.uid) || operatore();
+      allow write: if operatore();
+    }
+    // Richiesta di cancellazione del conto: la crea il cliente, la gestisce l'iPad.
+    match /cancellazioni/{uid} {
+      allow create: if proprio(uid) && request.resource.data.keys().hasOnly(['uid', 'ts']) && request.resource.data.uid == uid && request.resource.data.ts is int;
+      allow read, delete: if operatore();
+    }
+    // Tutto il resto è vietato.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
