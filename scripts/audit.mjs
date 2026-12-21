@@ -183,7 +183,8 @@ function fnBody(src, name) {
 {
   const lato = files.filter((f) => /^c\//.test(f) && isText(f)).concat(["src/mirror.js", "src/link.js"].filter(exists));
   const vietato = /€|\beuro\b|\bfish\b|omaggio|omaggi|spesaCliente|euroPerFish|giall[oi]/i, bad = [];
-  for (const f of lato) read(f).split("\n").forEach((l, i) => { if (vietato.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
+  const vietatoAdmin = /\bfish\b|omaggio|omaggi|spesaCliente|euroPerFish|giall[oi]/i; // la pagina dell'operatore può NOMINARE "euro" (per vietarlo) ma non mostrare dati interni
+  for (const f of lato) read(f).split("\n").forEach((l, i) => { if ((f === "c/admin.js" ? vietatoAdmin : vietato).test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 80)}`); });
   if (bad.length) add("ERRORE", "cliente-interno", "La pagina cliente o lo specchio online contengono euro/fish/omaggi (dati interni)", bad);
   else add("OK", "cliente-interno", `Nessun euro, fish o omaggio nella pagina cliente e nello specchio online (${lato.length} file)`);
   if (exists("c/config.js")) { const cfg = read("c/config.js"); if (/@/.test(cfg.replace(/\/\/.*$/gm, ""))) add("ERRORE", "cliente-config", "c/config.js contiene un indirizzo email: nel repository pubblico non va"); else add("OK", "cliente-config", "c/config.js contiene solo valori pubblici (nessuna email)"); }

@@ -110,3 +110,7 @@ test("email dentro c/config.js → ERRORE", () => {
   const r = mutate("c/config.js", (s) => s.replace('contatto: ""', 'contatto: "nome@esempio.it"'));
   assert.equal(r.code, 1); assert.match(r.out, /\[cliente-config\]/);
 });
+
+test("pagina di gestione coupon: può vietare la parola euro ma non mostrare fish/omaggi → ERRORE", () => {
+  assert.equal(mutate("c/admin.js", (s) => s.replace('h("h1", {}, "Gestione coupon")', 'h("h1", {}, "Gestione coupon e omaggi")')).code, 1);
+});
