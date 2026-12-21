@@ -1,13 +1,15 @@
 // Assegnazione punti: pulsanti rapidi (si SOMMANO al totale), tastierino, correzione, azzeramento, buoni omaggio. Chrome e Safari, iPad e telefono.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-const _pw = createRequire(import.meta.url)("playwright"), engine = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium;
+const req = createRequire(import.meta.url), _pw = req("playwright"), engine = process.env.BROWSER === "webkit" ? _pw.webkit : _pw.chromium;
 const BASE = "http://localhost:8765/", ok = (m) => console.log("✔", m);
 const b = await engine.launch();
 for (const [nome, vp] of [["iPad", { width: 1180, height: 820 }], ["iPhone", { width: 390, height: 844 }]]) {
-  const ctx = await b.newContext({ viewport: vp, hasTouch: true }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  const ctx = await b.newContext({ viewport: vp, hasTouch: true, bypassCSP: true }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(BASE); await p.fill("[name=pin]", "1234"); await p.fill("[name=pin2]", "1234"); await p.click("form button"); await p.click("[data-act=ackrec]"); await p.waitForSelector("text=Nuovo accumulo");
   await p.click(".big:has-text('Nuovo accumulo')"); await p.click("[data-act=addriq] >> nth=0"); await p.waitForSelector(".modal .kp");
+  await p.addScriptTag({ path: req.resolve("axe-core/axe.min.js") }); await p.click('.modal [data-q="500"]'); const ax = await p.evaluate(() => window.axe.run(document.querySelector(".modal"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }));
+  assert.deepEqual(ax.violations.map((v) => v.id + ":" + v.impact), [], "accessibilità/contrasto della schermata punti"); await p.click('.modal [data-k="C"]'); ok(`${nome}: schermata punti senza problemi di accessibilità e contrasto`);
   const tot = () => p.inputValue(".modal [name=punti]"), conferma = p.locator('.modal [data-x="1"]');
   assert.equal(await tot(), ""); assert.ok(await conferma.isDisabled()); ok(`${nome}: totale vuoto, Conferma spenta`);
   const q = (n) => p.click(`.modal [data-q="${n}"]`), k = (c) => p.click(`.modal [data-k="${c}"]`);
@@ -16,6 +18,11 @@ for (const [nome, vp] of [["iPad", { width: 1180, height: 820 }], ["iPhone", { w
   await k("B"); assert.equal(await tot(), "1.680"); await k("B"); await k("B"); assert.equal(await tot(), "16"); ok(`${nome}: la cancella-cifra corregge l'ultimo numero`);
   await k("C"); assert.equal(await tot(), ""); assert.ok(await conferma.isDisabled()); ok(`${nome}: C azzera il totale`);
   for (const c of "350") await k(c); assert.equal(await tot(), "350"); await q(1000); assert.equal(await tot(), "1.350"); ok(`${nome}: tastierino a mano (350) + rapido 1.000 = 1.350 (non sostituisce)`);
+  // tastierino anche per i buoni gialli: si sceglie dove scrive (Punti / Omaggi) e si digita il numero
+  await p.click('.modal [data-t="fish"]'); for (const c of "12") await k(c); assert.equal(await p.inputValue(".modal [name=fish]"), "12"); assert.equal(await tot(), "1.350"); ok(`${nome}: tastierino sui buoni gialli (12), i punti restano 1.350`);
+  await k("B"); assert.equal(await p.inputValue(".modal [name=fish]"), "1"); await k("C"); assert.equal(await p.inputValue(".modal [name=fish]"), "0"); ok(`${nome}: cancella-cifra e C funzionano anche sui buoni gialli`);
+  await p.click(".modal [name=fish]"); await k("7"); assert.equal(await p.inputValue(".modal [name=fish]"), "7"); await p.click(".modal [name=punti]"); await k("5"); assert.equal(await tot(), "13.505"); ok(`${nome}: toccando il campo si sceglie dove scrive il tastierino`);
+  await p.click('.modal [data-t="fish"]'); await k("C"); await p.click('.modal [data-t="punti"]'); await k("B"); assert.equal(await tot(), "1.350"); await k("C"); for (const c of "1350") await k(c); assert.equal(await tot(), "1.350");
   await p.click(".modal [data-st='1']"); await p.click(".modal [data-st='1']"); await p.click(".modal [data-st='-1']"); assert.equal(await p.inputValue(".modal [name=fish]"), "1"); ok(`${nome}: buoni omaggio con + e −`);
   await p.fill(".modal [name=nota]", "sabato sera"); assert.ok(await conferma.isEnabled());
   await conferma.click(); await p.waitForSelector("text=somma dei riquadri aperti");
