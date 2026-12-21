@@ -89,3 +89,9 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 ## Audit finale e potenziamento strumenti (21/12/2026, sera)
 - Pubblicata la versione v23: Lighthouse, CSP, diagnostica locale. Audit finale in `docs/AUDIT-FINALE.md`; valutazione strumenti in `docs/VALUTAZIONE-STRUMENTI.md`; sicurezza in `docs/SICUREZZA-OWASP.md`.
 - Sito vero: Lighthouse 100/100/100, CSP attiva, regole Firebase verificate dall'esterno (`scripts/sito-vero.mjs`).
+
+## Restyling grafico pubblicato (21/12/2026, notte)
+- Pubblicata la nuova grafica "Minimal Premium Dark / Red" (versione v24, commit 60b24c4). Dettagli in `docs/RESTYLING.md`; skill `nd-design-system`.
+- Novità d'uso: schermata punti con pulsanti rapidi che si sommano, tastierino anche per i buoni gialli, etichetta gialla evidente per i buoni omaggio, icone uniformi.
+- Verificato sul sito vero: archivio dati e copie offline con i nomi di sempre (nessuna perdita di dati), nessuna violazione CSP, regole Firebase intatte.
+- Sito di anteprima separato: https://tigrener.github.io/nd-anteprima/ (aggiornabile con `bash scripts/pubblica-anteprima.sh`); copia di sicurezza della versione precedente: ramo `backup-prima-restyling`.
