@@ -31,6 +31,7 @@ await p.fill("#cq", "");
 // inventario non sporcato dalle bozze
 await p.click("text=‹ Indietro"); await p.click("text=Inventario"); await p.waitForSelector("text=Storico movimenti");
 const low = await p.locator(".grid .card").nth(1).textContent(); assert.match(low, /^\s*1\D/); ok("da riordinare: solo 1 (il premio con 2 pezzi); le 36 bozze non fanno falso allarme");
+const inv = await p.locator("#app").innerText(); assert.doesNotMatch(inv, /(^|\s)0 punti/); assert.match(inv, /punti da inserire/); ok("inventario: le bozze dicono 'punti da inserire', non '0 punti'");
 // dopo ricarica restano
 await p.reload(); await p.click("[data-act=pickuser]"); for (const d of "1234") await p.click(`[data-act=digit][data-d="${d}"]`); await p.click("[data-act=digit][data-d=OK]");
 await p.click("text=Catalogo premi"); await p.waitForSelector(".pz img"); assert.ok((await p.locator(".pz").count()) >= 37); ok("dopo la ricarica il catalogo c'è ancora, con le foto");
