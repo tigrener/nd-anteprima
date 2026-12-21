@@ -21,7 +21,7 @@ Sviluppo, test, debug, documentazione e installazioni **gratuite e verificate** 
 - Prove nel browser: server su :8765 (`node scripts/server.mjs`), poi `node tests/<nome>.mjs`; `BROWSER=webkit` per il motore di Safari.
 
 ## Skill del progetto (`.claude/skills`)
-audit-gestionale · test-offline · sicurezza-buoni · backup-check · inventario-check · release-sicura.
+audit-gestionale · test-offline · sicurezza-buoni · backup-check · inventario-check · release-sicura · **nd-design-system** (stile grafico: usarla per ogni modifica visibile).
 
 ## Fidelizzazione (conto cliente online)
 - `c/` è la pagina pubblica dei clienti: **mai** euro, fish, omaggi, telefoni, note. Solo `c/config.js` può contenere l'apiKey web di Firebase (pubblica) e **nessuna email**.

@@ -59,13 +59,13 @@ async function readPhoto(file) {
 function askPunti(titolo, chi) {
   return new Promise((res) => {
     const m = document.createElement("div"); m.className = "modal"; const RAPIDI = [100, 200, 500, 1000, 5000, 10000];
-    m.innerHTML = `<div><h2>${esc(titolo)}</h2>${chi ? `<p class="mut">${esc(chi)}</p>` : ""}<div class="kpwrap"><div>
+    m.innerHTML = `<div><h2>${esc(titolo)}</h2>${chi ? `<p class="mut">${esc(chi)}</p>` : ""}<div class="kpwrap">
       <div class="total"><small>Totale punti</small><input name="punti" inputmode="none" autocomplete="off" aria-label="Totale punti" placeholder="0"></div>
       <div class="quick">${RAPIDI.map((n) => `<button class="btn" data-q="${n}">+ ${fmt(n)}</button>`).join("")}</div>
-      <label>Buoni omaggio (gialli) in questa giocata — interno</label><div class="stepper"><button class="btn" data-st="-1" aria-label="Un buono omaggio in meno">${ic("minus")}</button><input name="fish" type="number" inputmode="numeric" value="0" aria-label="Buoni omaggio"><button class="btn" data-st="1" aria-label="Un buono omaggio in più">${ic("plus")}</button></div>
-      <label>Nota (facoltativa: es. sabato sera)</label><input name="nota" autocomplete="off"></div>
-      <div class="kp">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((n) => `<button class="btn" data-k="${n}">${n}</button>`).join("")}<button class="btn" data-k="C" aria-label="Azzera il totale">C</button><button class="btn" data-k="0">0</button><button class="btn" data-k="B" aria-label="Cancella l'ultima cifra">${ic("backspace")}</button></div></div>
-      <div class="row" style="margin-top:16px"><button class="btn ghost" data-x="0">Annulla</button><button class="btn" data-k="C">Azzera totale</button><span class="sp"></span><button class="btn pri" data-x="1" style="min-width:200px;min-height:60px;font-size:20px" disabled>${ic("check")} Conferma</button></div></div>`;
+      <div class="kp">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((n) => `<button class="btn" data-k="${n}">${n}</button>`).join("")}<button class="btn" data-k="C" aria-label="Azzera il totale">C</button><button class="btn" data-k="0">0</button><button class="btn" data-k="B" aria-label="Cancella l'ultima cifra">${ic("backspace")}</button></div>
+      <div class="kpextra"><label>Buoni omaggio (gialli) in questa giocata — interno</label><div class="stepper"><button class="btn" data-st="-1" aria-label="Un buono omaggio in meno">${ic("minus")}</button><input name="fish" type="number" inputmode="numeric" value="0" aria-label="Buoni omaggio"><button class="btn" data-st="1" aria-label="Un buono omaggio in più">${ic("plus")}</button></div>
+      <label>Nota (facoltativa: es. sabato sera)</label><input name="nota" autocomplete="off"></div></div>
+      <div class="row kpazioni"><button class="btn ghost" data-x="0">Annulla</button><button class="btn" data-k="C">Azzera totale</button><span class="sp"></span><button class="btn pri" data-x="1" style="min-width:200px;min-height:60px;font-size:20px" disabled>${ic("check")} Conferma</button></div></div>`;
     document.body.appendChild(m); collegaEtichette(m);
     const tot = m.querySelector("[name=punti]"), fish = m.querySelector("[name=fish]"), ok = m.querySelector('[data-x="1"]');
     const cifre = () => tot.value.replace(/\D/g, ""), mostra = (n) => { const v = String(n).replace(/\D/g, "").replace(/^0+/, "").slice(0, 9); tot.value = v ? fmt(v) : ""; ok.disabled = !v; };
