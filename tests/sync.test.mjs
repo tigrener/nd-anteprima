@@ -109,3 +109,19 @@ test("coupon: lo specchio online non contiene il nome dell'operatore né dati in
   const { g, cloud, s } = await conIscritto(); await cloud.set("coupon/cp1", cpDoc); await s.run(); await g.redeemCoupon("cp1", "u1"); await s.run();
   assert.doesNotMatch(JSON.stringify(cloud.docs.get("usi/cp1_u1")), /fish|omaggio|euro|€|Riki/i);
 });
+
+test("consenso offerte: se il cliente lo cambia dal suo conto, l'iPad lo sa (anche il ritiro del consenso)", async () => {
+  const { g, cloud, s } = await conIscritto(); assert.equal(g.data.customers[0].consensoOfferte, true);
+  await cloud.set("profili/u1", { nome: "Marco", email: "m@example.it", consensoConto: true, consensoOfferte: false, ts: 2 }); s.forza(); await s.run();
+  assert.equal(g.data.customers[0].consensoOfferte, false); assert.ok(g.data.ledger.some((e) => e.type === "consenso_cambiato"));
+  assert.equal(g.checkCoupon("zz", "u1").ok, false);
+  await cloud.set("profili/u1", { nome: "Marco", email: "m@example.it", consensoConto: true, consensoOfferte: true, ts: 3 }); s.forza(); await s.run();
+  assert.equal(g.data.customers[0].consensoOfferte, true);
+});
+
+test("consenso offerte: i profili si leggono ogni 30 minuti (non a ogni giro): quota gratuita al sicuro", async () => {
+  let t = 1_700_000_000_000; const { g, cloud } = await setup(); const s = new SyncEngine({ g, cloud, now: () => t }); await richiesta(cloud, await voucherKey(g.data.vouchers[0].codice)); await s.run();
+  await cloud.set("profili/u1", { nome: "M", email: "m@example.it", consensoConto: true, consensoOfferte: false, ts: 2 });
+  t += 60_000; await s.run(); assert.equal(g.data.customers[0].consensoOfferte, true); // troppo presto: non riletto
+  t += 31 * 60_000; await s.run(); assert.equal(g.data.customers[0].consensoOfferte, false);
+});

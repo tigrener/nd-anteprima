@@ -389,6 +389,14 @@ export class Gestionale {
       return c.id;
     });
   }
+  /** il cliente ha cambiato la scelta sulle offerte dal suo conto: aggiorna la scheda (non tocca i punti) */
+  async setConsent(uid, on) {
+    this.#need("base");
+    await this.#tx((t) => {
+      const c = t.all("customers").find((x) => x.uid === uid); if (!c || !!c.consensoOfferte === !!on) return;
+      c.consensoOfferte = !!on; t.put("customers", c); this.#log(t, { type: "consenso_cambiato", customerId: c.id, delta: 0, note: on ? "Ha accettato le offerte" : "Ha ritirato il consenso alle offerte" });
+    });
+  }
   /** cancella i dati personali dell'iscritto (richiesta di cancellazione): lo storico dei punti resta, senza email */
   async forgetMember(customerId) {
     this.#need("admin");

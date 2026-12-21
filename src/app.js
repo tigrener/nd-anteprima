@@ -403,7 +403,7 @@ const ACT = {
     try { const r = await g.redeemCoupon(d.cid, d.uid); toast("Coupon segnato come usato ✔"); go("scan", { res: { kind: "couponDone", titolo: r.coupon.titolo, cliente: r.cliente } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go("scan", { res: { kind: "error", msg: e.message } }); }
   },
-  onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
+  onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(true); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
   onclear: async () => { if (!(await confirmBox("Scollegare?", "I clienti non vedranno più aggiornamenti finché non ricolleghi.", "Sì, scollega"))) return; online.clearCfg(); render(); },
   onforget: async (d) => { const c = g.data.customers.find((x) => x.id === d.id); if (!(await confirmBox("Rimuovere questo iscritto?", `${c?.nome}: cancello nome, email e consensi online. Lo storico dei punti resta, senza dati personali.`, "Sì, rimuovi"))) return; if ((await run(() => g.forgetMember(d.id))) !== undefined) { toast("Rimosso"); online.sync().then(render).catch(() => {}); render(); } },
   newuser: async () => { const v = await ask("Nuovo utente", [{ name: "nome", label: "Nome" }, { name: "pin", label: "PIN — lascia VUOTO: lo sceglie la persona al primo accesso", type: "password", mode: "numeric" }, { name: "ruolo", label: "Ruolo", type: "select", options: [["operatore", "Operatore"], ["admin", "Amministratore"]] }], "Crea"); if (!v) return; if (await run(() => g.addUser(v)) ) { toast("Utente creato"); render(); } },

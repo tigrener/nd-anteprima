@@ -10,8 +10,10 @@ export class SyncEngine {
   constructor({ g, cloud, now = Date.now }) {
     Object.assign(this, { g, cloud, now });
     this.status = { ultimoOk: null, errore: null, inCorso: false, richiesteNuove: 0 };
-    this.hash = new Map(); this.reconciled = false; this.running = null;
+    this.hash = new Map(); this.reconciled = false; this.running = null; this.ultimiProfili = 0;
   }
+  /** la prossima volta rilegge subito anche i profili (pulsante "Sincronizza ora") */
+  forza() { this.ultimiProfili = 0; }
   run() {
     this.running ||= this.#run().finally(() => { this.running = null; });
     return this.running;
@@ -19,7 +21,7 @@ export class SyncEngine {
   async #run() {
     const st = this.status; st.inCorso = true; st.richiesteNuove = 0;
     try {
-      await this.#richieste(); await this.#dimenticati(); await this.#coupon(); await this.#specchio();
+      await this.#richieste(); await this.#dimenticati(); await this.#coupon(); await this.#profili(); await this.#specchio();
       st.ultimoOk = this.now(); st.errore = null;
     } catch (e) {
       st.errore = e instanceof CloudError ? { code: e.code, msg: e.message } : { code: "altro", msg: String(e?.message || e) };
@@ -59,6 +61,15 @@ export class SyncEngine {
     const locali = this.g.coupons.sort((x, y) => x.id.localeCompare(y.id));
     if (JSON.stringify(online) !== JSON.stringify(locali)) await this.g.setCoupons(online);
     for (const u of this.g.pendingCouponUses()) { await this.cloud.set(`usi/${u.couponId}_${u.uid}`, { uid: u.uid, couponId: u.couponId, ts: u.ts }); await this.g.ackCouponUse(u.couponId, u.uid); }
+  }
+  /** consenso alle offerte cambiato dai clienti: lettura ogni 30 minuti (le letture gratuite sono 50.000 al giorno) */
+  async #profili() {
+    if (!this.g.user || this.now() - this.ultimiProfili < 30 * 60_000) return;
+    for (const p of await this.cloud.list("profili")) {
+      const c = this.g.data.customers.find((x) => x.uid === p.id);
+      if (c && typeof p.consensoOfferte === "boolean" && p.consensoOfferte !== !!c.consensoOfferte) await this.g.setConsent(p.id, p.consensoOfferte);
+    }
+    this.ultimiProfili = this.now();
   }
   async #specchio() {
     const m = await buildMirror(this.g.data, this.now());

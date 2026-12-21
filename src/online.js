@@ -19,9 +19,9 @@ export class Online {
     try { await this.makeCloud(this.cfg).signIn(); return null; }
     catch (e) { return e.code === "rete" || e.code === "timeout" ? "Non riesco a collegarmi a Internet adesso." : e.code === "permesso" ? "Non riesco a collegarmi: controlla email e password dell'operatore." : "Non riesco a collegarmi: controlla i dati."; }
   }
-  async sync() {
+  async sync(forza = false) {
     if (!this.configured) return this.status;
-    this.engine ||= new SyncEngine({ g: this.g, cloud: this.makeCloud(this.cfg) });
+    this.engine ||= new SyncEngine({ g: this.g, cloud: this.makeCloud(this.cfg) }); if (forza) this.engine.forza();
     const st = await this.engine.run(); if (st.ultimoOk) this.storage.setItem("nd_fid_ultimo", String(st.ultimoOk));
     try { this.onUpdate?.(); } catch { /* la schermata non deve mai bloccare la sync */ }
     return st;

@@ -58,3 +58,10 @@ test("setCoupons: sostituisce la copia; solo coupon ben formati", async () => {
   const { g } = await setup(); await g.setCoupons([]); assert.deepEqual(g.coupons, []);
   await g.setCoupons([{ id: "a", titolo: "T", testo: "x", da: 1, a: 2, attivo: true }, { id: "", titolo: "senza id" }, { titolo: "senza id 2" }]); assert.equal(g.coupons.length, 1);
 });
+
+test("setConsent: ritiro del consenso → i coupon non valgono più; storico senza toccare i punti", async () => {
+  const { g, c } = await setup(); const prima = g.balance(c);
+  await g.setConsent("u1", false); assert.match(g.checkCoupon("cp1", "u1").motivo, /offerte/i); assert.equal(g.balance(c), prima);
+  await g.setConsent("u1", false); assert.equal(g.data.ledger.filter((e) => e.type === "consenso_cambiato").length, 1); // nessun doppione
+  await g.setConsent("u1", true); assert.equal(g.checkCoupon("cp1", "u1").ok, true);
+});
