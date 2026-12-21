@@ -133,8 +133,8 @@ function fnBody(src, name) {
 // ---------- 5. RETE: chiamate di rete ammesse ----------
 {
   const found = [];
-  for (const f of files.filter((x) => /^src\/(?!vendor).*\.js$/.test(x))) read(f).split("\n").forEach((l, i) => { if (/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/.test(l)) found.push(`${f}:${i + 1}`); });
-  const allowed = (x) => /^src\/(backup|cloud)\.js/.test(x) || /^src\/app\.js:(3[3-6]\d)/.test(x); // backup Drive + servizio clienti (dati inseriti dall'utente) + caricamento bozza locale
+  for (const f of files.filter((x) => /^src\/(?!vendor).*\.js$/.test(x))) read(f).split("\n").forEach((l, i) => { if (/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/.test(l)) found.push(`${f}:${i + 1}${/data\/bozza|it\.foto/.test(l) ? " [bozza]" : ""}`); });
+  const allowed = (x) => /^src\/(backup|cloud)\.js/.test(x) || /^src\/app\.js:\d+ \[bozza\]/.test(x); // backup Drive + servizio clienti (dati inseriti dall'utente) + caricamento bozza locale
   const odd = found.filter((x) => !allowed(x));
   if (odd.length) add("AVVISO", "rete", "Chiamate di rete in punti non previsti", odd); else add("OK", "rete", "Le uniche chiamate di rete sono il backup su Drive (codice+indirizzo inseriti dall'utente) e la bozza locale");
 }

@@ -2,7 +2,7 @@ import { Gestionale, AppError, BANDS, parsePrizeLines } from "./core.js";
 import { IdbDb } from "./db.js";
 import { AutoBackup, IdbSnapStore } from "./backup.js";
 import qrcode from "./vendor/qrcode.mjs";
-import { voucherUrl as vUrl, parseVoucherCode } from "./link.js";
+import { voucherUrl as vUrl, parseVoucherCode, parseCoupon } from "./link.js";
 import { inLettere } from "./lettere.js";
 import { Online } from "./online.js";
 
@@ -200,6 +200,13 @@ function vScan() {
   const r = S.p.res;
   if (!r) return `${top("Scansiona il QR")}<div class="card"><div class="camwrap"><video id="cam" playsinline muted></video><div class="frame"></div></div><p id="camMsg" class="mut" style="text-align:center">Inquadra il QR Code del buono del cliente…</p><p style="text-align:center"><button class="btn" data-go="convalida">⌨️ Scrivo il codice a mano</button></p></div>`;
   if (r.kind === "done") return `${top("Scansiona il QR")}<div class="card sub" style="text-align:center"><div class="pts">✅ CONVALIDATO</div><p>${r.html}</p><div class="row" style="justify-content:center">${r.vid ? `<button class="btn ok" style="min-height:60px;font-size:20px" data-act="startdeliver" data-vid="${r.vid}">🎁 Consegna premi</button>` : ""}<button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></div></div>`;
+  if (r.kind === "coupon") {
+    const c = r.chk, cli = c.cliente ? `<div class="eur" style="font-size:26px">👤 ${esc(c.cliente)}</div><p class="mut">Controlla che la persona sia questa.</p>` : "";
+    if (!c.ok) return `${top("Coupon")}<div class="err" style="text-align:center;font-size:22px">❌ Coupon NON valido<br><small>${esc(c.motivo)}</small></div>${c.coupon ? `<p class="mut" style="text-align:center">${esc(c.coupon.titolo)}</p>` : ""}${cli}<p style="text-align:center"><button class="btn pri" data-go="scan">📷 Scansiona di nuovo</button></p>`;
+    return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">🎟️ COUPON VALIDO</div><h2>${esc(c.coupon.titolo)}</h2><p style="font-size:20px">${esc(c.coupon.testo)}</p>${cli}
+     <div class="row" style="justify-content:center"><button class="btn ok" style="min-height:64px;font-size:22px" data-act="usecoupon" data-cid="${esc(r.cp.couponId)}" data-uid="${esc(r.cp.uid)}">✅ Dato: segna come usato</button><button class="btn" data-go="scan">📷 Annulla</button></div><p class="mut" style="font-size:14px">Dai tu il vantaggio al cliente, poi tocca il pulsante: il coupon non si potrà più usare.</p></div>`;
+  }
+  if (r.kind === "couponDone") return `${top("Coupon")}<div class="card sub" style="text-align:center"><div class="pts">✅ COUPON USATO</div><p>${esc(r.titolo)} · ${esc(r.cliente)}</p><p class="row" style="justify-content:center"><button class="btn pri" data-go="scan">📷 Scansiona il prossimo</button></p></div>`;
   if (r.kind === "unknown") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ Buono non riconosciuto<br><small>Potrebbe essere falso. Codice letto: ${esc(r.code)}</small></div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Riprova</button></p>`;
   if (r.kind === "error") return `${top("Scansiona il QR")}<div class="err" style="text-align:center;font-size:22px">❌ ${esc(r.msg)}</div><p style="text-align:center"><button class="btn pri" data-go="scan">📷 Scansiona di nuovo</button></p>`;
   const x = r.look, ok = x.stato === "disponibile";
@@ -229,7 +236,7 @@ async function startScan() {
   tick();
 }
 async function onScan(code) {
-  let res; try { await g.refresh(); code = parseVoucherCode(code); const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
+  let res; try { await g.refresh(); const cp = parseCoupon(code); if (cp) { navigator.vibrate?.(60); return go("scan", { res: { kind: "coupon", cp, chk: g.checkCoupon(cp.couponId, cp.uid) } }); } code = parseVoucherCode(code); const look = g.lookupVoucher(code); res = look ? { kind: "info", look } : { kind: "unknown", code }; } catch (e) { res = { kind: "error", msg: e.message }; }
   navigator.vibrate?.(60);
   go("scan", { res });
 }
@@ -391,6 +398,10 @@ const ACT = {
     if (v0 && !(await confirmBox("Convalidare questo buono?", `${v0.codice} — ${fmt(v0.punti)} punti. Dopo la conferma non si potrà più usare.`, "Sì, convalida"))) return;
     try { const v = await g.redeemVoucher(code); toast("Buono convalidato ✔"); go("scan", { res: { kind: "done", vid: v.id, ok: true, html: `<b>✅ CONVALIDATO</b><br>${esc(v.codice)} · ${fmt(v.punti)} punti` } }); }
     catch (e) { if (!(e instanceof AppError)) throw e; go(d.from === "scan" ? "scan" : "convalida", { res: { kind: "error", msg: e.message, ok: false, html: `❌ ${esc(e.message)}` } }); }
+  },
+  usecoupon: async (d) => {
+    try { const r = await g.redeemCoupon(d.cid, d.uid); toast("Coupon segnato come usato ✔"); go("scan", { res: { kind: "couponDone", titolo: r.coupon.titolo, cliente: r.cliente } }); }
+    catch (e) { if (!(e instanceof AppError)) throw e; go("scan", { res: { kind: "error", msg: e.message } }); }
   },
   onsync: async () => { toast("Sincronizzo…"); const st = await online.sync(); toast(st.errore ? "Non è andata: " + online.line() : "Fatto ✅", !!st.errore); render(); },
   onclear: async () => { if (!(await confirmBox("Scollegare?", "I clienti non vedranno più aggiornamenti finché non ricolleghi.", "Sì, scollega"))) return; online.clearCfg(); render(); },
