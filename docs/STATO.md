@@ -68,3 +68,8 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 - Non ancora provati: iPad vero, Android, cancellazione del conto dal vivo, quota gratuita reale.
 - Da fare: email di accesso in italiano (Firebase > Authentication > Modelli); pulizia dei dati di prova (Rimuovi iscritto "Prova Riccardo", "Azzera i dati di prova" sull'iPhone); informativa privacy da far verificare; fase 2 coupon; fase 3 email di offerte.
 - Copie di sicurezza: rami `backup-prima-fidelizzazione`, `backup-prima-iscrizione-facile`.
+
+## Pulizia dopo le prove (21/12/2026)
+- iPhone azzerato ("Azzera i dati di prova"); servizio online ripulito: Firestore vuoto, rimosso l'utente cliente di prova. Resta in Firebase solo l'utente operatore `ipad@esempio.test` (UID usato nelle regole).
+- Pubblicata anche la correzione "punti da inserire" per le bozze nell'inventario (cache nd-gest-v19).
+- Prossimi passi: iPad vero, premi veri, informativa privacy verificata da un consulente, fase 2 (coupon).
