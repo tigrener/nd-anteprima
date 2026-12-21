@@ -81,3 +81,31 @@ test("richiesta di cancellazione del cliente: solo l'admin la esegue; dati perso
   g.logout(); await g.login(g.data.users.find((u) => u.ruolo === "admin").id, "1234");
   await s.run(); assert.ok(!g.data.customers[0].uid && !g.data.customers[0].email); assert.ok(!cloud.docs.has("cancellazioni/u1")); assert.ok(!cloud.docs.has("membri/u1"));
 });
+
+const cpDoc = { titolo: "Giro alla ruota gratis", testo: "Un giro gratuito", da: 1_699_000_000_000, a: 1_701_000_000_000, attivo: true };
+async function conIscritto() { const s = await setup(); await richiesta(s.cloud, s.key); await s.s.run(); return s; }
+
+test("coupon: il giro scarica le definizioni e le tiene sull'iPad", async () => {
+  const { g, cloud, s } = await conIscritto(); await cloud.set("coupon/cp1", cpDoc); await s.run();
+  assert.equal(g.coupons.length, 1); assert.equal(g.coupons[0].id, "cp1"); assert.equal(g.checkCoupon("cp1", "u1").ok, true);
+  await cloud.delete("coupon/cp1"); await s.run(); assert.equal(g.coupons.length, 0);
+});
+
+test("coupon: senza rete le definizioni già scaricate restano valide", async () => {
+  const { g, cloud, s } = await conIscritto(); await cloud.set("coupon/cp1", cpDoc); await s.run();
+  cloud.failWith(new CloudError("rete", "giù")); const st = await s.run(); assert.equal(st.errore.code, "rete"); assert.equal(g.checkCoupon("cp1", "u1").ok, true);
+  await g.redeemCoupon("cp1", "u1");
+});
+
+test("coupon: l'uso fatto sull'iPad arriva online e non si ripete", async () => {
+  const { g, cloud, s } = await conIscritto(); await cloud.set("coupon/cp1", cpDoc); await s.run(); await g.redeemCoupon("cp1", "u1");
+  cloud.failWith(new CloudError("rete", "giù")); await s.run(); assert.equal(g.pendingCouponUses().length, 1); // offline: resta in coda
+  cloud.failWith(null); await s.run();
+  assert.equal(cloud.docs.get("usi/cp1_u1").uid, "u1"); assert.equal(g.pendingCouponUses().length, 0);
+  const w = cloud.writes; await s.run(); assert.equal(cloud.writes, w);
+});
+
+test("coupon: lo specchio online non contiene il nome dell'operatore né dati interni", async () => {
+  const { g, cloud, s } = await conIscritto(); await cloud.set("coupon/cp1", cpDoc); await s.run(); await g.redeemCoupon("cp1", "u1"); await s.run();
+  assert.doesNotMatch(JSON.stringify(cloud.docs.get("usi/cp1_u1")), /fish|omaggio|euro|€|Riki/i);
+});

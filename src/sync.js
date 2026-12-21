@@ -19,7 +19,7 @@ export class SyncEngine {
   async #run() {
     const st = this.status; st.inCorso = true; st.richiesteNuove = 0;
     try {
-      await this.#richieste(); await this.#dimenticati(); await this.#specchio();
+      await this.#richieste(); await this.#dimenticati(); await this.#coupon(); await this.#specchio();
       st.ultimoOk = this.now(); st.errore = null;
     } catch (e) {
       st.errore = e instanceof CloudError ? { code: e.code, msg: e.message } : { code: "altro", msg: String(e?.message || e) };
@@ -51,6 +51,14 @@ export class SyncEngine {
       await this.cloud.delete(`membri/${uid}`); await this.cloud.delete(`profili/${uid}`);
       this.hash.delete(`membri/${uid}`); await this.g.ackForget(uid);
     }
+  }
+  /** coupon: scarica le definizioni (copia sull'iPad, valida anche offline) e manda online gli usi fatti */
+  async #coupon() {
+    const online = (await this.cloud.list("coupon")).map((c) => ({ id: c.id, titolo: String(c.titolo || ""), testo: String(c.testo || ""), da: Number(c.da) || 0, a: Number(c.a) || 0, attivo: !!c.attivo })).sort((x, y) => x.id.localeCompare(y.id));
+    if (!this.g.user) return; // iPad bloccato: la copia e gli usi aspettano
+    const locali = this.g.coupons.sort((x, y) => x.id.localeCompare(y.id));
+    if (JSON.stringify(online) !== JSON.stringify(locali)) await this.g.setCoupons(online);
+    for (const u of this.g.pendingCouponUses()) { await this.cloud.set(`usi/${u.couponId}_${u.uid}`, { uid: u.uid, couponId: u.couponId, ts: u.ts }); await this.g.ackCouponUse(u.couponId, u.uid); }
   }
   async #specchio() {
     const m = await buildMirror(this.g.data, this.now());
