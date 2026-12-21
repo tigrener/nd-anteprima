@@ -41,10 +41,11 @@ Il cliente che ha un buono stampato può, da casa, scansionare il QR sul buono, 
 - *Dati personali* → informativa privacy e titolare del trattamento da compilare con i dati dell'attività; consigliata revisione di un consulente prima del lancio.
 - *Cambio condizioni piano gratuito Firebase* → da riverificare prima di iniziare.
 
-## 7. Punti ancora aperti
-- Titolare del trattamento: **Night and Day Claudi** (email già indicata da Riccardo, la stessa dei buoni). Mancano ancora indirizzo/dati legali per l'informativa. L'email non va scritta in documenti del repository pubblico.
-- Se i coupon si creano solo da iPad (admin) o anche dal computer.
-- Verifica condizioni attuali Firebase Spark.
+## 7. Decisioni prese da Riccardo e punti ancora aperti
+- **Titolare del trattamento:** Night and Day Claudi, attività itinerante senza sede fissa. Nell'informativa si indica come zona/indirizzo di riferimento **Novara**. L'email è quella dei buoni (non scritta qui: repository pubblico).
+- **Dati legali dell'informativa:** testo preparato da Claude nelle fasi di costruzione; resta da verificare con un consulente (nome o ragione sociale esatti, eventuale partita IVA). Da fare prima del lancio, non blocca lo sviluppo.
+- **Coupon: si creano sia dall'iPad sia dal computer.** Riccardo vuole poter lavorare sempre dal computer (con Claude Code) e modificare tutto da lì. Conseguenza di progetto: i coupon vivono nello specchio online (non solo sull'iPad); un accesso "amministratore" (login con link via email, solo per Riccardo) permette di crearli/modificarli da qualunque dispositivo. L'iPad li scarica e li valida anche offline. **I punti restano scrivibili solo dall'iPad.**
+- Verifica condizioni attuali Firebase Spark prima di iniziare.
 
 ## 8. Test previsti
 Regole Firestore (il cliente non può scrivere punti/buoni), test iPad offline→online (coda), invarianti esistenti, nessun euro/fish nelle pagine cliente, audit segreti nel repo pubblico.
