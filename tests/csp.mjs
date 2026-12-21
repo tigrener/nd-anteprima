@@ -29,7 +29,7 @@ await p.click("text=‹ Indietro"); await p.click("text=Clienti online"); await 
 await p.waitForSelector("text=Collegamento riuscito"); ok("servizio clienti (googleapis.com) consentito");
 // la politica blocca davvero
 const blocco = await p.evaluate(async () => { let sito = "no"; try { await fetch("https://example.org/"); } catch { sito = "bloccato"; } const s = document.createElement("script"); s.textContent = "window.__pwned = 1"; document.body.append(s); return { sito, pwned: window.__pwned === 1 }; });
-assert.equal(blocco.sito, "bloccato"); assert.equal(blocco.pwned, false); assert.ok((await viol(p)).some((x) => /connect-src/.test(x)) && (await viol(p)).some((x) => /script-src/.test(x))); ok("un sito estraneo e uno script iniettato vengono BLOCCATI");
+assert.equal(blocco.sito, "bloccato"); assert.equal(blocco.pwned, false); await p.waitForFunction(() => window.__v.some((x) => /connect-src/.test(x)) && window.__v.some((x) => /script-src/.test(x)), null, { timeout: 5000 }); /* gli avvisi di blocco arrivano un attimo dopo */ ok("un sito estraneo e uno script iniettato vengono BLOCCATI");
 const attese = (await viol(p)).filter((x) => !/example\.org|inline/.test(x)); assert.deepEqual(attese, [], "violazioni inattese: " + attese.join(", ")); ok("nessun'altra violazione nell'app");
 
 // 2) pagina cliente e pagina di gestione
