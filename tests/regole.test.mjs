@@ -12,3 +12,8 @@ test("buoni: lettura singola per tutti, elenco solo operatore", () => { const b 
 test("richieste: il cliente può solo creare, con profilo e consenso", () => { const b = blocco("richieste"); assert.match(b, /allow create:/); assert.doesNotMatch(b, /allow (update|write)/); assert.match(b, /exists\(\/databases\/\$\(database\)\/documents\/profili/); });
 test("profilo: consenso al conto obbligatorio e solo i campi previsti", () => { assert.match(R, /consensoConto == true/); assert.match(R, /hasOnly\(\['nome', 'email', 'consensoConto', 'consensoOfferte', 'ts'\]\)/); });
 test("l'UID dell'operatore è un segnaposto (nessun valore reale nel repository pubblico)", () => { assert.match(R, /__OPERATORE_UID__/); });
+
+test("coupon e usi: scrive solo l'operatore; i coupon si leggono solo con il consenso alle offerte", () => {
+  for (const c of ["coupon", "usi"]) { const b = blocco(c); assert.match(b, /allow write: if operatore\(\)/, c); assert.doesNotMatch(b, /allow (create|update|delete)/, c); }
+  assert.match(blocco("coupon"), /consensoOfferte == true/); assert.match(blocco("usi"), /id\.matches\('\.\*_' \+ request\.auth\.uid\)/);
+});

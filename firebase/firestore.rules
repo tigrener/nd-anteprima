@@ -55,6 +55,17 @@ service cloud.firestore {
       allow create: if proprio(uid) && request.resource.data.keys().hasOnly(['uid', 'ts']) && request.resource.data.uid == uid && request.resource.data.ts is int;
       allow read, delete: if operatore();
     }
+    // Coupon: li vedono solo gli iscritti che hanno dato il consenso alle offerte; li scrive solo l'operatore.
+    match /coupon/{id} {
+      allow read: if operatore() || (request.auth != null
+        && get(/databases/$(database)/documents/profili/$(request.auth.uid)).data.consensoOfferte == true);
+      allow write: if operatore();
+    }
+    // Usi dei coupon: l'id è "<coupon>_<uid>": il cliente legge solo i propri; scrive solo l'iPad.
+    match /usi/{id} {
+      allow read: if operatore() || (request.auth != null && id.matches('.*_' + request.auth.uid));
+      allow write: if operatore();
+    }
     // Tutto il resto è vietato.
     match /{document=**} { allow read, write: if false; }
   }

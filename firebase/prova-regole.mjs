@@ -4,12 +4,28 @@ import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection } from "
 import fs from "node:fs";
 const rules = fs.readFileSync(new URL("./firestore.rules", import.meta.url), "utf8").replaceAll("__OPERATORE_UID__", "op");
 const env = await initializeTestEnvironment({ projectId: "demo-nd", firestore: { rules, host: "127.0.0.1", port: 8080 } });
-const anon = env.unauthenticatedContext().firestore(), u1 = env.authenticatedContext("u1").firestore(), u2 = env.authenticatedContext("u2").firestore(), op = env.authenticatedContext("op").firestore();
+const anon = env.unauthenticatedContext().firestore(), u1 = env.authenticatedContext("u1").firestore(), u2 = env.authenticatedContext("u2").firestore(), op = env.authenticatedContext("op").firestore(), u3 = env.authenticatedContext("u3").firestore();
 const profilo = { nome: "Marco", email: "m@example.it", consensoConto: true, consensoOfferte: false, ts: 1 };
 const rich = { uid: "u1", nome: "Marco", email: "m@example.it", consensoOfferte: false, ts: 1 };
 let n = 0, ko = 0; const ok = async (nome, p, atteso = true) => { try { await (atteso ? assertSucceeds(p) : assertFails(p)); n++; console.log("✔", nome); } catch (e) { ko++; console.log("✘", nome, "—", String(e.message).slice(0, 120)); } };
 await env.withSecurityRulesDisabled(async (c) => { const d = c.firestore(); await setDoc(doc(d, "buoni/k1"), { punti: 100, stato: "disponibile", emesso: 1, scade: null }); await setDoc(doc(d, "membri/u1"), { nome: "Marco", punti: 500, buoni: [], aggiornato: 1 }); await setDoc(doc(d, "membri/u2"), { nome: "Altro", punti: 9, buoni: [], aggiornato: 1 }); await setDoc(doc(d, "catalogo/p1"), { nome: "Peluche", punti: 5000, disp: "disponibile" }); await setDoc(doc(d, "rifiutate/k9"), { uid: "u1", motivo: "x", ts: 1 }); });
 
+await env.withSecurityRulesDisabled(async (c) => { const d = c.firestore(); await setDoc(doc(d, "profili/u1"), { nome: "Marco", email: "m@example.it", consensoConto: true, consensoOfferte: true, ts: 1 }); await setDoc(doc(d, "profili/u2"), { nome: "Luca", email: "l@example.it", consensoConto: true, consensoOfferte: false, ts: 1 }); await setDoc(doc(d, "coupon/cp1"), { titolo: "Giro alla ruota gratis", testo: "Un giro", da: 1, a: 9999999999999, attivo: true }); await setDoc(doc(d, "usi/cp1_u1"), { uid: "u1", couponId: "cp1", ts: 1 }); });
+await ok("coupon: cliente CON consenso offerte li legge", getDocs(collection(u1, "coupon")));
+await ok("coupon: cliente SENZA consenso offerte NON li legge", getDocs(collection(u2, "coupon")), false);
+await ok("coupon: anonimo NON li legge", getDocs(collection(anon, "coupon")), false);
+await ok("coupon: il cliente NON può crearne", setDoc(doc(u1, "coupon/falso"), { titolo: "Tutto gratis", testo: "x", da: 1, a: 2, attivo: true }), false);
+await ok("coupon: il cliente NON può modificarne", updateDoc(doc(u1, "coupon/cp1"), { attivo: false }), false);
+await ok("coupon: l'operatore li crea", setDoc(doc(op, "coupon/cp2"), { titolo: "Gettone", testo: "x", da: 1, a: 2, attivo: true }));
+await ok("coupon: l'operatore li elimina", deleteDoc(doc(op, "coupon/cp2")));
+await ok("usi: il cliente legge il proprio uso", getDoc(doc(u1, "usi/cp1_u1")));
+await ok("usi: il cliente legge un uso INESISTENTE proprio (risposta 'non esiste')", getDoc(doc(u1, "usi/cp9_u1")));
+await ok("usi: il cliente NON legge l'uso di un altro", getDoc(doc(u2, "usi/cp1_u1")), false);
+await ok("usi: il cliente NON può elencarli", getDocs(collection(u1, "usi")), false);
+await ok("usi: il cliente NON può scriverne (finto uso)", setDoc(doc(u2, "usi/cp1_u2"), { uid: "u2", couponId: "cp1", ts: 1 }), false);
+await ok("usi: il cliente NON può cancellarne (riusare il coupon)", deleteDoc(doc(u1, "usi/cp1_u1")), false);
+await ok("usi: l'operatore li scrive e li elenca", setDoc(doc(op, "usi/cp1_u2"), { uid: "u2", couponId: "cp1", ts: 2 }));
+await ok("usi: l'operatore li elenca", getDocs(collection(op, "usi")));
 await ok("anonimo: legge UN buono", getDoc(doc(anon, "buoni/k1")));
 await ok("anonimo: NON può elencare i buoni", getDocs(collection(anon, "buoni")), false);
 await ok("anonimo: NON legge un conto", getDoc(doc(anon, "membri/u1")), false);
@@ -29,7 +45,7 @@ await ok("cliente: profilo con campo extra (punti) rifiutato", setDoc(doc(u2, "p
 await ok("cliente: NON scrive il profilo di un altro", setDoc(doc(u2, "profili/u1"), profilo), false);
 await ok("cliente: legge il proprio profilo", getDoc(doc(u1, "profili/u1")));
 await ok("cliente: NON legge il profilo di un altro", getDoc(doc(u2, "profili/u1")), false);
-await ok("richiesta SENZA profilo rifiutata", setDoc(doc(u2, "richieste/k5"), { ...rich, uid: "u2" }), false);
+await ok("richiesta SENZA profilo rifiutata", setDoc(doc(u3, "richieste/k5"), { ...rich, uid: "u3" }), false);
 await ok("richiesta con profilo: ok", setDoc(doc(u1, "richieste/k1"), rich));
 await ok("richiesta: NON si può ricreare/modificare", setDoc(doc(u1, "richieste/k1"), { ...rich, nome: "Cambiato" }), false);
 await ok("richiesta: NON si può modificare con update", updateDoc(doc(u1, "richieste/k1"), { nome: "X" }), false);

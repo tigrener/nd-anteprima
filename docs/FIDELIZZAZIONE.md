@@ -65,3 +65,9 @@ La pagina `c/privacy.html` è una **bozza**: titolare Night and Day Claudi, zona
 ## Per chi sviluppa (Claude)
 - `node scripts/regole.mjs` prova le regole con l'emulatore (serve Java e `firebase/node_modules`, già pronti dopo la prima esecuzione).
 - L'account di accesso dell'iPad non può essere cancellato dall'iPad: se un cliente chiede la cancellazione totale, l'utente resta in Authentication ma senza dati; si può eliminare dalla console (Authentication → Utenti).
+
+## Fase 2: coupon
+- **Creare i coupon:** apri `https://tigrener.github.io/nd-gestionale/c/admin.html` dal **computer** (o dall'iPad: 🌐 Clienti online → 🎟️ Gestisci coupon). Entra con email e password dell'operatore. Titolo, testo, date di validità. **Niente prezzi o euro.**
+- **Chi li vede:** solo gli iscritti che hanno dato il consenso alle offerte; ognuno li può attivare o ritirare dal proprio conto.
+- **In giostra:** il cliente mostra il QR del coupon dal suo telefono; tu lo scansioni con **📷 Scansiona QR**: compare "COUPON VALIDO", il nome del cliente, cosa dare. Dai il vantaggio e tocca **Dato: segna come usato**. Un coupon si usa **una sola volta per cliente**, anche senza Internet.
+- **Regole:** con i coupon le regole di sicurezza cambiano (raccolte `coupon` e `usi`). Dopo ogni aggiornamento del file `firebase/firestore.rules` vanno ripubblicate in Firebase (Firestore → Regole), sempre con il tuo UID al posto di `__OPERATORE_UID__`.
