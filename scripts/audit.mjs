@@ -63,7 +63,7 @@ function fnBody(src, name) {
   if (/spesaCliente\(customerId\) \{ this\.#need\("admin"\)/.test(core)) add("OK", "spesa-admin", "La spesa del cliente è visibile solo all'amministratore");
   else add("ERRORE", "spesa-admin", "spesaCliente() non è protetta da permesso admin");
   // tagliandino: nessun dato interno
-  const tk = (app.match(/<div class="tk">[\s\S]*?<\/div><\/div><\/div>`/) || [""])[0];
+  const tk = (app.match(/<div class="tk"[^>]*>[\s\S]*?<\/div><\/div><\/div>`/) || [""])[0];
   if (!tk) add("ERRORE", "tagliandino", "Impossibile trovare il tagliandino nel codice (aggiorna l'audit)");
   else if (/fish|omaggio|giall|euro|€|saldo|\.fish|omaggi/i.test(tk)) add("ERRORE", "tagliandino", "Il tagliandino stampato contiene dati interni (omaggi/euro)", [tk.match(/fish|omaggio|giall|euro|€|saldo|omaggi/i)[0]]);
   else add("OK", "tagliandino", "Il tagliandino stampato non contiene omaggi, euro o dati interni");

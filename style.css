@@ -81,6 +81,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 6px;b
   #app>*:not(.tk),#toast,.modal{display:none!important}
   #app{padding:0;max-width:none}.tk{width:150mm;max-width:none;margin:0;border-radius:0}
 }
+/* Brother QL, nastro continuo 62 mm (stampabile 58): foglio 62×150 mm, tagliandino girato di 90° */
+@page e62{size:62mm 150mm;margin:0}
+@media print{
+  html:has(.tk[data-stampa="e62"]){width:62mm;height:150mm;overflow:hidden}
+  .tk[data-stampa="e62"]{page:e62;transform-origin:0 0;transform:translateX(58.5mm) rotate(90deg)}
+}
 
 
 /* ---- catalogo ---- */

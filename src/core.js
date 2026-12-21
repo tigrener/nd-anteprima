@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   puntiPerEuro: 1000,
   scadenzaGiorni: 0, // 0 = i buoni non scadono
   euroPerFish: 5, // INTERNO: un buono omaggio = 5 euro spesi dal cliente
+  stampante: "normale", // "normale" = foglio 150×55 mm / PDF · "e62" = Brother QL con nastro continuo da 62 mm (tagliandino girato di lato)
   emailBuono: "", // si scrive in Impostazioni (non va nel codice pubblico)
   testoBuono: "Richiedi i ticket per partecipare alle nostre lotterie gratuite del venerdì e sabato",
   testoInvito: "Diventa nostro cliente: inquadra il QR e iscriviti, vedrai punti e premi sul telefono.",
@@ -221,7 +222,7 @@ export class Gestionale {
     if (!(sc >= 0)) fail("I giorni di scadenza non sono validi.");
     await this.#tx((t) => {
       const old = t.get("settings", "main") || { ...DEFAULT_SETTINGS };
-      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim(), emailBuono: String(p.emailBuono ?? old.emailBuono ?? "").trim(), testoInvito: String(p.testoInvito ?? old.testoInvito ?? "").trim() };
+      const n = { ...old, nomeAttivita: String(p.nomeAttivita || old.nomeAttivita).trim(), puntiPerEuro: pe, scadenzaGiorni: sc, euroPerFish: ef, testoBuono: String(p.testoBuono ?? old.testoBuono ?? "").trim(), emailBuono: String(p.emailBuono ?? old.emailBuono ?? "").trim(), stampante: p.stampante === "e62" ? "e62" : p.stampante === "normale" ? "normale" : (old.stampante ?? "normale"), testoInvito: String(p.testoInvito ?? old.testoInvito ?? "").trim() };
       t.put("settings", n);
       this.#log(t, { type: "impostazioni", note: `punti/euro ${old.puntiPerEuro}→${pe}, scadenza ${old.scadenzaGiorni}→${sc} giorni` });
     });
