@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   euroPerFish: 5, // INTERNO: un buono omaggio = 5 euro spesi dal cliente
   emailBuono: "", // si scrive in Impostazioni (non va nel codice pubblico)
   testoBuono: "Richiedi i ticket per partecipare alle nostre lotterie gratuite del venerdì e sabato",
+  testoInvito: "Diventa nostro cliente: inquadra il QR e iscriviti, vedrai punti e premi sul telefono.",
 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente 0/O/1/I
 
@@ -50,6 +51,12 @@ function randomCode(prefix) {
   return `${prefix}-${c.slice(0, 4)}-${c.slice(4)}`;
 }
 export const normCode = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** chiave pubblica del buono (SHA-256 esadecimale del codice normalizzato): dal valore online non si risale al codice */
+export async function voucherKey(codice) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normCode(codice)));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export class Gestionale {
   /** @param db archivio con load(), commit(changes) */
@@ -363,6 +370,40 @@ export class Gestionale {
       }
       this.#log(t, { type: "buono_annullato", voucherId: id, riquadroId: v.riquadroId, customerId: v.customerId, delta: v.riquadroId ? v.punti : 0, note: `${v.codice} · ${motivo}` });
     });
+  }
+  // ---- clienti iscritti online (fidelizzazione): l'iPad resta l'unica autorità sui punti ----
+  /** aggancia un iscritto (arrivato dalla pagina cliente) al cliente del buono. Non tocca i punti. */
+  async linkMember({ uid, nome, email, consensoOfferte, voucherKey: key }) {
+    this.#need("base"); uid = String(uid || ""); if (!uid) fail("Iscritto non valido.");
+    const keys = new Map(); for (const v of this.data.vouchers) keys.set(await voucherKey(v.codice), v.id);
+    return this.#tx((t) => {
+      let vid = null; for (const v of t.all("vouchers")) if (keys.get(key) === v.id) vid = v.id;
+      const v = vid && t.get("vouchers", vid); if (!v || !v.customerId) fail("Buono non trovato.");
+      const c = t.get("customers", v.customerId); if (!c) fail("Cliente non trovato.");
+      if (c.uid && c.uid !== uid) fail("Buono già collegato a un altro conto.");
+      if (c.uid === uid) return c.id;
+      const altro = t.all("customers").find((x) => x.uid === uid && x.id !== c.id);
+      if (altro) fail("Questo conto è già collegato a un altro cliente.");
+      Object.assign(c, { uid, email: String(email || "").trim(), consensoOfferte: !!consensoOfferte, iscritto: this.now() }); t.put("customers", c);
+      this.#log(t, { type: "iscritto_collegato", customerId: c.id, delta: 0, note: "Cliente iscritto online" });
+      return c.id;
+    });
+  }
+  /** cancella i dati personali dell'iscritto (richiesta di cancellazione): lo storico dei punti resta, senza email */
+  async forgetMember(customerId) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const c = t.get("customers", customerId); if (!c) fail("Cliente non trovato.");
+      if (c.uid) { const f = t.get("settings", "dimenticati") || { id: "dimenticati", uids: [] }; if (!f.uids.includes(c.uid)) f.uids.push(c.uid); t.put("settings", f); }
+      for (const k of ["uid", "email", "consensoOfferte", "iscritto"]) delete c[k];
+      t.put("customers", c); this.#log(t, { type: "iscritto_rimosso", customerId: c.id, delta: 0, note: "Dati online cancellati" });
+    });
+  }
+  /** iscritti cancellati sull'iPad ma ancora da togliere dal servizio online */
+  pendingForget() { return [...(this.data.settings.find((x) => x.id === "dimenticati")?.uids || [])]; }
+  async ackForget(uid) {
+    this.#need("base");
+    await this.#tx((t) => { const f = t.get("settings", "dimenticati"); if (f) { f.uids = f.uids.filter((u) => u !== uid); t.put("settings", f); } });
   }
   /** elenco buoni visibili all'area clienti (le fish/buoni omaggio non sono mai nei buoni) */
   customerVouchers(customerId) {

@@ -1,11 +1,7 @@
 // Specchio online (SOLA LETTURA per i clienti): funzioni pure, nessun dato interno (fish, euro, telefoni, note, email).
-import { normCode } from "./core.js";
+import { voucherKey } from "./core.js";
 
-/** chiave pubblica del buono: SHA-256 (esadecimale) del codice normalizzato. Il codice non si può ricavare dalla chiave. */
-export async function voucherKey(codice) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normCode(codice)));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+export { voucherKey };
 
 const stato = (v, now) => (v.stato === "disponibile" && v.scade && now > v.scade ? "scaduto" : v.stato);
 

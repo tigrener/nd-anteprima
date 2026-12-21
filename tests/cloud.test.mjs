@@ -6,7 +6,7 @@ const json = (o, status = 200) => ({ ok: status < 300, status, json: async () =>
 function mk(handler, extra = {}) {
   const calls = [];
   const fetchFn = async (url, init = {}) => { calls.push({ url, init }); return handler(url, init, calls); };
-  return { calls, c: new CloudClient({ projectId: "p1", apiKey: "K", email: "o@x.it", password: "pw", fetchFn, timeoutMs: 50, ...extra }) };
+  return { calls, c: new CloudClient({ projectId: "p1", apiKey: "K", email: "o@example.it", password: "pw", fetchFn, timeoutMs: 50, ...extra }) };
 }
 const auth = (url) => url.includes("signInWithPassword") ? json({ idToken: "T1", expiresIn: "3600" }) : null;
 

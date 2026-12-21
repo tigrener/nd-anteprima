@@ -21,13 +21,13 @@ test("specchio: punti del membro = somma dei riquadri aperti; buono utilizzato v
   await g.addRiquadro({ customerId: c, punti: 5000, fish: 4 }); await g.addRiquadro({ customerId: c, punti: 3000 });
   const r3 = await g.addRiquadro({ customerId: c, punti: 7000 });
   const vid = await g.issueVoucher(r3); const cod = g.data.vouchers.find((v) => v.id === vid).codice; await g.redeemVoucher(cod);
-  const cust = g.data.customers.find((x) => x.id === c); cust.uid = "u1"; cust.email = "a@b.it";
+  const cust = g.data.customers.find((x) => x.id === c); cust.uid = "u1"; cust.email = "a@example.it";
   const m = await buildMirror(g.data, 1_700_000_000_000);
   assert.equal(m.membri.u1.punti, 8000);
   assert.equal(m.membri.u1.buoni[0].stato, "utilizzato");
   assert.equal(m.buoni[await voucherKey(cod)].stato, "utilizzato");
   const j = JSON.stringify(m);
-  for (const bad of [/fish/i, /omaggio/i, /euro/i, /€/, /spesa/i, /telefono/i, /segreto/, /email/i, /a@b\.it/, /333/]) assert.doesNotMatch(j, bad);
+  for (const bad of [/fish/i, /omaggio/i, /euro/i, /€/, /spesa/i, /telefono/i, /segreto/, /email/i, /a@example\.it/, /333/]) assert.doesNotMatch(j, bad);
 });
 
 test("specchio catalogo: niente bozze/archiviati, disponibilità senza numeri", async () => {
