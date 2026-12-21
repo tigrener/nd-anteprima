@@ -61,3 +61,10 @@ Progetto: `docs/superpowers/specs/2026-12-21-fidelizzazione-design.md` · piano:
 - Nessun progetto Firebase vero ancora creato (serve Riccardo: `docs/FIDELIZZAZIONE.md`), quindi: invio reale dell'email di accesso, link aperto da un telefono vero, quota gratuita reale NON provati.
 - iPad e telefoni veri NON provati. Informativa privacy `c/privacy.html` è una BOZZA da far verificare.
 - Fase 2 (coupon) e fase 3 (email di offerte) non iniziate. Foto del catalogo per i clienti: non incluse in fase 1.
+
+## Fidelizzazione — PUBBLICATA e provata dal vivo (21/12/2026)
+- In produzione (ramo main). Progetto Firebase `nd-fidelizzazione` creato da Riccardo (piano Spark gratuito, eur3), regole pubblicate e provate dall'esterno (lettura di un buono sì; elenchi, conti, catalogo e scritture no).
+- **Prova completa riuscita con servizi veri**: buono emesso sull'iPhone → QR/link → pagina cliente (5.000 punti) → iscrizione → email di accesso → conto → l'iPhone collega il conto → il computer mostra 0 punti + buono Valido da 5.000.
+- Non ancora provati: iPad vero, Android, cancellazione del conto dal vivo, quota gratuita reale.
+- Da fare: email di accesso in italiano (Firebase > Authentication > Modelli); pulizia dei dati di prova (Rimuovi iscritto "Prova Riccardo", "Azzera i dati di prova" sull'iPhone); informativa privacy da far verificare; fase 2 coupon; fase 3 email di offerte.
+- Copie di sicurezza: rami `backup-prima-fidelizzazione`, `backup-prima-iscrizione-facile`.
