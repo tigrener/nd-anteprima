@@ -61,7 +61,7 @@ Letture 50.000/giorno e scritture 20.000/giorno. Con qualche centinaio di client
 
 ## Informativa privacy (da far verificare)
 Scheda completa per il consulente: `docs/PRIVACY-PER-CONSULENTE.md`.
-La pagina `c/privacy.html` è una **bozza**: titolare Night and Day Claudi, zona Novara. Prima del lancio reale falla leggere a un consulente (nome o ragione sociale esatti, eventuale partita IVA). Per cancellare un cliente su sua richiesta: iPad → **Clienti online → Rimuovi**.
+La pagina `c/privacy.html` è una **bozza**: titolare Night and Day Claudi, zona Novara. Prima del lancio reale falla leggere a un consulente . Per cancellare un cliente su sua richiesta: iPad → **Clienti online → Rimuovi**.
 
 ## Per chi sviluppa (Claude)
 - `node scripts/regole.mjs` prova le regole con l'emulatore (serve Java e `firebase/node_modules`, già pronti dopo la prima esecuzione).

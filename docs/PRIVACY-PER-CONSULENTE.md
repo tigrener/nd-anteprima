@@ -9,14 +9,15 @@
 - I premi si ritirano **sempre di persona**. Nessun pagamento online, nessun importo in euro mostrato al cliente.
 - L'iscrizione è **facoltativa**: si può giocare e ritirare premi senza iscriversi.
 
-## 2. Titolare e contatti (DA COMPLETARE dal titolare)
+## 2. Titolare e contatti
 | Voce | Valore |
 |---|---|
-| Titolare del trattamento | Night and Day Claudi — **[nome e cognome o ragione sociale esatti]** |
-| Partita IVA / C.F. | **[da inserire]** |
-| Indirizzo | attività itinerante; zona di riferimento Novara — **[indirizzo/sede legale da indicare]** |
-| Contatto privacy | l'email stampata sui buoni (non riportata qui: il documento è nel repository pubblico) |
+| Titolare del trattamento | **Night and Day Claudi** (nome commerciale dell'attività) |
+| Zona di riferimento | Novara (attività itinerante, senza sede fissa) |
+| Contatto privacy | l'indirizzo email stampato sui buoni (non riportato qui: il documento è nel repository pubblico) |
 | DPO | non nominato (da confermare: probabilmente non obbligatorio) |
+
+**Scelta del titolare:** non si pubblicano ragione sociale, partita IVA o sede. L'informativa deve rendere il titolare *identificabile e contattabile* (art. 13 GDPR): si ritiene sufficienti il nome dell'attività e l'email di contatto. **Da confermare dal consulente** (domanda 8).
 
 ## 3. Mappa dei dati personali
 | Dato | Dove sta | Chi lo scrive | Finalità | Base giuridica proposta | Conservazione oggi |
@@ -59,18 +60,17 @@ Accesso con link via email (prova che l'email è del cliente, nessuna password d
 ## 8. Lacune e decisioni da prendere (onestà)
 | # | Tema | Stato oggi | Proposta | Chi |
 |---|---|---|---|---|
-| 1 | **Dati del titolare** nell'informativa (ragione sociale, P. IVA, sede) | mancano | completare | titolare |
-| 2 | **Periodo di conservazione** per conti inattivi | si conserva finché il cliente non cancella | decidere (es. cancellazione dopo 24 mesi senza uso) e farlo implementare (elenco "iscritti inattivi" sull'iPad) | consulente + sviluppo |
-| 3 | **Minori**: nessuna verifica dell'età | l'iscrizione è libera | soglia 14 anni (consenso digitale in Italia): aggiungere dichiarazione "ho almeno 14 anni" e frase nell'informativa | consulente + sviluppo |
-| 4 | **Prova del consenso**: si salva sì/no e la data dell'ultimo aggiornamento, non la versione del testo | parziale | salvare anche la versione dell'informativa accettata | sviluppo |
-| 5 | **Accesso/portabilità** self-service | manuale | opzionale: pulsante "Scarica i miei dati" | sviluppo |
-| 6 | **Rettifica** del nome dal conto | non c'è (si chiede via email) | opzionale | sviluppo |
-| 7 | **Registro dei trattamenti** (art. 30) | non presente | compilare (bozza nella sezione 10) | consulente |
-| 8 | **Contratti/termini** con Google (trattamento dati) e, in futuro, con il servizio email | da verificare che siano accettati | verificare | consulente/titolare |
-| 9 | **Trasferimenti extra-UE** (servizi globali di Google) | da valutare | valutare garanzie e testo informativa | consulente |
-| 10 | **Violazione dei dati (data breach)**: procedura | non scritta | procedura di 1 pagina (chi avvisa il Garante entro 72 ore) | consulente |
-| 11 | **Email di offerte (fase 3)** | non attiva | prima di attivarla: doppio consenso, link di disiscrizione in ogni email, gestione dei ritiri | consulente + sviluppo |
-| 12 | Backup su Drive contiene dati personali | collegamento non ancora fatto sull'iPad | cartella privata, accesso protetto da verifica in due passaggi | titolare |
+| 1 | **Periodo di conservazione** per conti inattivi | si conserva finché il cliente non cancella | decidere (es. cancellazione dopo 24 mesi senza uso) e farlo implementare (elenco "iscritti inattivi" sull'iPad) | consulente + sviluppo |
+| 2 | **Minori**: nessuna verifica dell'età | l'iscrizione è libera | soglia 14 anni (consenso digitale in Italia): aggiungere dichiarazione "ho almeno 14 anni" e frase nell'informativa | consulente + sviluppo |
+| 3 | **Prova del consenso**: si salva sì/no e la data dell'ultimo aggiornamento, non la versione del testo | parziale | salvare anche la versione dell'informativa accettata | sviluppo |
+| 4 | **Accesso/portabilità** self-service | manuale | opzionale: pulsante "Scarica i miei dati" | sviluppo |
+| 5 | **Rettifica** del nome dal conto | non c'è (si chiede via email) | opzionale | sviluppo |
+| 6 | **Registro dei trattamenti** (art. 30) | non presente | compilare (bozza nella sezione 10) | consulente |
+| 7 | **Contratti/termini** con Google (trattamento dati) e, in futuro, con il servizio email | da verificare che siano accettati | verificare | consulente/titolare |
+| 8 | **Trasferimenti extra-UE** (servizi globali di Google) | da valutare | valutare garanzie e testo informativa | consulente |
+| 9 | **Violazione dei dati (data breach)**: procedura | non scritta | procedura di 1 pagina (chi avvisa il Garante entro 72 ore) | consulente |
+| 10 | **Email di offerte (fase 3)** | non attiva | prima di attivarla: doppio consenso, link di disiscrizione in ogni email, gestione dei ritiri | consulente + sviluppo |
+| 11 | Backup su Drive contiene dati personali | collegamento non ancora fatto sull'iPad | cartella privata, accesso protetto da verifica in due passaggi | titolare |
 
 ## 9. Testo dell'informativa proposto
 È in `c/privacy.html` (bozza). Riassunto dei punti coperti: titolare; dati trattati; finalità e base giuridica; consenso facoltativo per le offerte (separato, revocabile); destinatari (Google/Firebase come responsabile; nessuna vendita); archiviazione in Europa e servizi globali di Google; conservazione; diritti e come esercitarli (compresa la cancellazione autonoma); natura facoltativa del conferimento; età minima 14 anni; nessuna profilazione; memoria tecnica del browser (nessun tracciamento); reclamo al Garante.
@@ -90,7 +90,7 @@ Accesso con link via email (prova che l'email è del cliente, nessuna password d
 5. Quali garanzie citare per i servizi globali di Google (trasferimenti)?
 6. Per le email di offerte (fase 3), basta il consenso attuale o serve la conferma via email (doppio consenso)?
 7. Serve una procedura scritta per le violazioni dei dati?
-8. Il titolare deve indicare un indirizzo fisico, essendo un'attività itinerante?
+8. Per identificare il titolare bastano il nome commerciale "Night and Day Claudi" e l'email di contatto (senza ragione sociale, partita IVA o sede)? Un'attività itinerante deve indicare comunque un indirizzo?
 
 ## 12. Cosa serve prima di dare i QR ai clienti veri
-☐ Dati del titolare completati · ☐ informativa verificata dal consulente · ☐ decisioni 2, 3 e 4 (sezione 8) prese e implementate · ☐ registro compilato · ☐ procedura per le violazioni · ☐ backup del Drive in cartella privata con verifica in due passaggi.
+☐ informativa verificata dal consulente (compresa l'identificazione del titolare) · ☐ decisioni sulla conservazione, sui minori e sulla prova del consenso (sezione 8) prese e implementate · ☐ registro compilato · ☐ procedura per le violazioni · ☐ backup del Drive in cartella privata con verifica in due passaggi.
