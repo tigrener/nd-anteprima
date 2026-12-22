@@ -3,7 +3,7 @@
 const PREFISSO = (self.location.pathname.startsWith("/anteprima/") || (self.location.hostname === "tigrener.github.io" && !self.location.pathname.startsWith("/nd-gestionale/"))) ? "anteprima-nd-gest-" : "nd-gest-";
 const VERSIONE = "nd-gest-v25"; // da aumentare a ogni rilascio (vedi skill release-sicura)
 const V = PREFISSO === "nd-gest-" ? VERSIONE : "anteprima-" + VERSIONE;
-const FILES = ["./", "index.html", "style.css", "tokens.css", "manifest.json", "src/app.js", "src/core.js", "src/db.js", "src/backup.js", "src/lettere.js", "src/link.js", "src/mirror.js", "src/cloud.js", "src/sync.js", "src/online.js", "src/pubblico.js", "src/icone.js", "src/ambiente.js", "src/avvio.js", "assets/logo.png", "assets/logo-termica.png", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs", "icon-180.png", "icon-512.png"];
+const FILES = ["./", "index.html", "style.css", "tokens.css", "manifest.json", "src/app.js", "src/assistente.js", "src/core.js", "src/db.js", "src/backup.js", "src/lettere.js", "src/link.js", "src/mirror.js", "src/cloud.js", "src/sync.js", "src/online.js", "src/pubblico.js", "src/icone.js", "src/ambiente.js", "src/avvio.js", "assets/logo.png", "assets/logo-termica.png", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith(PREFISSO) && x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

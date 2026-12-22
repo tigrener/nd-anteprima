@@ -1,3 +1,4 @@
+import { calcolaPunti, scenariMagg, analizzaBozze, proposteDaRicerca, similarita } from "./assistente.js";
 import { ANTEPRIMA, NS } from "./ambiente.js";
 import { Gestionale, AppError, BANDS, parsePrizeLines } from "./core.js";
 import { IdbDb } from "./db.js";
@@ -16,7 +17,7 @@ const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(NS + "
 g.onChange = () => { online.touch(); ab.markChange(); bc?.postMessage("cambiato"); }; // ogni modifica → backup automatico dopo una pausa + avviso alle altre finestre
 if (bc) bc.onmessage = () => g.refresh().then(() => { if (!S.recovery && !(S.view === "scan" && !S.p.res)) render(); }).catch(() => {});
 const $app = document.getElementById("app");
-const S = { view: "home", p: {}, pin: "", loginUser: null, recovery: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, snaps: [], persisted: null };
+const S = { view: "home", p: {}, pin: "", loginUser: null, recovery: null, err: "", q: "", cat: { q: "", band: "tutti", stato: "tutti", archived: false }, sheet: null, deliver: null, dlist: [], inv: { f: "tutti", tipo: "" }, ass: { tab: "bozze", cat: "tutti", stato: "bozza", lista: null }, snaps: [], persisted: null };
 const online = new Online(g); window.__online = online;
 window.__g = g; // per i test automatici
 
@@ -146,6 +147,7 @@ function vHome() {
   ${B("inventario", "box", "Inventario", g.lowStock().length ? `${g.lowStock().length} da riordinare` : "Pezzi e movimenti")}
   ${B("storico", "clock", "Storico operazioni", "Tutto quello che è stato fatto")}
   ${B("guida", "help", "Guida", "Come si usa, passo passo")}
+  ${isA ? B("assistente", "gift", "Assistente premi", `${g.assistente.proposte.filter((x) => x.stato === "bozza").length} bozze da controllare`) : ""}
   ${isA ? B("online", "globe", "Clienti online", online.configured ? online.line() : "Conto sul telefono dei clienti") : ""}
   ${isA ? B("impostazioni", "gear", "Impostazioni", "Utenti, backup, diagnostica") : ""}</div>${notaOnline()}`;
 }
@@ -202,11 +204,77 @@ function vBuono() {
    <div class="tr">${qrSvg(voucherUrl(v.codice))}<div class="c">${esc(v.codice)}</div></div></div>
    <div class="tx"><div>${esc(g.settings.testoBuono || "")}${v.scade ? " · Scade " + dt(v.scade) : ""}</div><div class="ti">${esc(g.settings.testoInvito)}</div></div></div></div></div>`;
 }
+
+// ---------- ASSISTENTE PREMI (solo amministratore): proposte in BOZZA, nulla va nel catalogo senza la tua approvazione ----------
+const EURO = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const GRUPPI = { "iphone-ricondizionato": "iPhone ricondizionati", "premio-speciale": "Premi speciali di maggior valore" };
+const IDEE = ["Peluche gigante", "Cuffie bluetooth", "Smartwatch economico", "Proiettore portatile mini", "Frullatore portatile", "Mini frigo da scrivania", "Lampada LED da comodino", "Cassa bluetooth da doccia", "Gioco da tavolo", "Kit trucchi"];
+const linkCerca = (id) => { const q = g.assistente.proposte.find((x) => x.id === id)?.nome || ""; return `<a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(q + " prezzo")}">Google</a><a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.amazon.it/s?k=${encodeURIComponent(q)}">Amazon.it</a><a class="btn sm ghost" target="_blank" rel="noopener noreferrer" href="https://www.backmarket.it/it-it/search?q=${encodeURIComponent(q)}">Back Market</a>`; };
+const bozzeCatalogo = () => g.data.prizes.filter((p) => !p.archiviato && p.bozza).map((p) => ({ id: p.id, nome: p.nome, categoria: p.categoria, foto: !!p.foto, punti: p.punti || 0 }));
+function vAssistente() {
+  const a = g.assistente, A = S.ass, nBozza = a.proposte.filter((p) => p.stato === "bozza").length;
+  const tab = (id, t) => CHIP(A.tab === id, "asstab", `data-v="${id}"`, t);
+  const body = A.tab === "cerca" ? assCerca(a) : A.tab === "controllo" ? assControllo() : A.tab === "punti" ? assPunti(a) : assBozze(a);
+  return `${top("Assistente intelligente premi", "home")}
+  <div class="card sub"><b>Ogni proposta è solo una BOZZA.</b> Non entra nel catalogo e non cambia i pezzi in magazzino finché non premi “Approva”. I prezzi in euro sono solo per te: i clienti vedono nome, foto, descrizione e punti.</div>
+  <div class="chips">${tab("bozze", `Bozze (${nBozza})`)}${tab("cerca", "Cerca nuovi premi")}${tab("controllo", "Controllo catalogo")}${tab("punti", "Calcolo punti")}</div>${body}`;
+}
+function assBozze(a) {
+  const A = S.ass, cats = ["tutti", ...new Set(a.proposte.map((p) => p.categoria).filter(Boolean))];
+  const lista = a.proposte.filter((p) => (A.stato === "tutti" || p.stato === A.stato) && (A.cat === "tutti" || p.categoria === A.cat));
+  const noti = g.data.prizes.filter((p) => !p.archiviato);
+  const card = (p) => {
+    const pt = p.punti ?? calcolaPunti(p.valoreEuro, { puntiPerEuro: g.settings.puntiPerEuro, maggiorazione: a.params.magg[p.gruppoMagg] || 0, arrotonda: a.params.arrotonda });
+    const simili = noti.map((x) => ({ x, s: similarita(p.nome, x.nome) })).filter((y) => y.s >= 0.5).slice(0, 2);
+    const img = p.foto ? `<img src="${p.foto}" alt="">` : `<div class="noimg">${ic("camera")}</div>`;
+    return `<div class="card ap ${p.stato}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div class="thumb ap-img">${img}</div><div style="flex:1;min-width:0">
+      <b>${esc(p.nome)}</b>${p.marca || p.modello ? `<div class="mut">${esc([p.marca, p.modello].filter(Boolean).join(" · "))}</div>` : ""}
+      <div class="mut">${esc(p.categoria || "senza categoria")} · ${p.stato === "approvata" ? '<span class="tag ok">approvata</span>' : p.stato === "scartata" ? '<span class="tag bad">scartata</span>' : '<span class="tag">bozza</span>'} <span class="tag ${p.fiducia === "alta" ? "ok" : p.fiducia === "bassa" ? "y" : ""}">fiducia ${esc(p.fiducia)}</span></div></div>
+      <div style="text-align:right"><div class="pts" style="font-size:26px">${pt ? fmt(pt) + " punti" : "punti da inserire"}</div>${p.punti ? '<div class="mut">scelti da te</div>' : pt ? '<div class="mut">calcolati</div>' : ""}</div></div>
+    ${p.descrizione ? `<p>${esc(p.descrizione)}</p>` : ""}
+    <p class="mut" style="font-size:14px">${p.valoreEuro != null ? `Valore interno: <b>${EURO.format(p.valoreEuro)}</b>${p.intervallo ? ` (visto tra ${EURO.format(p.intervallo[0])} e ${EURO.format(p.intervallo[1])})` : ""} — non lo vedono i clienti` : "Valore non trovato"}${p.fontePrezzo ? ` · Fonte: <a href="${esc(p.fontePrezzo.url)}" target="_blank" rel="noopener noreferrer">${esc(p.fontePrezzo.nome || "apri")}</a>, ${esc(p.fontePrezzo.data)}` : ""}</p>
+    ${p.immagine?.url ? `<p class="mut" style="font-size:14px">Foto: ${p.foto ? "aggiunta da te" : `manca. Pagina dove cercarla: <a href="${esc(p.immagine.url)}" target="_blank" rel="noopener noreferrer">apri</a>`}</p>` : p.foto ? "" : `<p class="mut" style="font-size:14px">Foto: <b>manca</b> (nessuna foto sicura trovata: scegline una tu, del prodotto esatto).</p>`}
+    ${(p.avvisi || []).map((x) => `<div class="mut" style="font-size:14px">${ic("alert")} ${esc(x)}</div>`).join("")}
+    ${simili.map((y) => `<div class="mut" style="font-size:14px">${ic("alert")} Simile a un premio già presente: <b>${esc(y.x.nome)}</b></div>`).join("")}
+    ${p.stato === "bozza" ? `<div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="assapprove" data-id="${esc(p.id)}">${ic("check")} Approva</button><button class="btn sm" data-act="assedit" data-id="${esc(p.id)}">Modifica / foto</button><button class="btn sm ghost" data-act="assdiscard" data-id="${esc(p.id)}">Scarta</button>${p.daCercare ? linkCerca(p.id) : ""}</div>`
+      : p.stato === "scartata" ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-act="assrestore" data-id="${esc(p.id)}">Rimetti in bozza</button></div>` : `<p class="mut" style="font-size:14px">Già nel catalogo.</p>`}</div>`;
+  };
+  return `<div class="row"><button class="btn pri" data-act="assimport">${ic("download")} Carica le proposte della ricerca</button><span class="mut">${a.proposte.length ? "I nomi già presenti non vengono toccati." : "Parti da qui: carica le proposte preparate da Claude Code."}</span></div>
+  <div class="chips">${CHIP(A.stato === "bozza", "assfilter", 'data-k="stato" data-v="bozza"', "Da controllare")}${CHIP(A.stato === "approvata", "assfilter", 'data-k="stato" data-v="approvata"', "Approvate")}${CHIP(A.stato === "scartata", "assfilter", 'data-k="stato" data-v="scartata"', "Scartate")}${CHIP(A.stato === "tutti", "assfilter", 'data-k="stato" data-v="tutti"', "Tutte")}</div>
+  <div class="chips">${cats.map((c) => CHIP(A.cat === c, "assfilter", `data-k="cat" data-v="${esc(c)}"`, c === "tutti" ? "Tutte le categorie" : esc(c))).join("")}</div>
+  ${lista.length ? lista.map(card).join("") : `<p class="mut" style="text-align:center;margin-top:30px">${a.proposte.length ? "Nessuna proposta con questi filtri." : "Non ci sono ancora proposte."}</p>`}`;
+}
+function assCerca(a) {
+  const dc = a.proposte.filter((p) => p.daCercare && p.stato === "bozza");
+  return `<div class="card"><h2>Cerca nuovi premi</h2><p class="mut">Scrivi i prodotti che vuoi cercare, <b>uno per riga</b> (meglio con marca e modello). Diventano bozze “da cercare”. L'app funziona anche senza internet e da sola non naviga sul web: per riempirle con modelli, prezzi, fonti e controlli chiedi a Claude Code di usare la skill <b>assistente-premi</b> (legge questa lista e carica i risultati). Intanto, per ogni riga trovi i link per cercare tu.</p>
+  <textarea id="assrichieste" rows="6" placeholder="Esempio:&#10;Friggitrice ad aria Ninja AF100&#10;Lucchetto Abus Bordo 6000"></textarea><p><button class="btn pri" data-act="assadd">${ic("plus")} Aggiungi alla lista</button> ${dc.length ? `<button class="btn" data-act="assexport">${ic("save")} Scarica l'elenco da cercare (${dc.length})</button>` : ""}</p></div>
+  <div class="card sub"><b>Idee tipiche da sala giochi</b> <span class="mut">(tocca per aggiungere alla lista)</span><div class="chips" style="flex-wrap:wrap">${IDEE.map((x) => CHIP(false, "assidea", `data-v="${esc(x)}"`, esc(x))).join("")}</div></div>
+  ${dc.length ? `<div class="card"><b>Da cercare (${dc.length})</b>${dc.map((p) => `<div class="row" style="margin-top:8px"><span style="flex:1">${esc(p.nome)}</span>${linkCerca(p.id)}</div>`).join("")}</div>` : ""}`;
+}
+function assControllo() {
+  const bz = bozzeCatalogo(), src = bz.length ? bz : S.ass.lista;
+  if (!src) return `<div class="card"><h2>Controllo delle bozze del catalogo</h2><p class="mut">Controllo foto mancanti, nomi troppo generici, premi troppo simili e punti mancanti. Nel catalogo non ci sono bozze da completare: puoi controllare la lista preparata dai video della giostra (37 premi), senza caricarla nel catalogo.</p><p><button class="btn pri" data-act="assanalizza">Controlla la lista dei video</button></p></div>`;
+  const r = analizzaBozze(src), q = r.riepilogo;
+  const per = (t) => r.problemi.filter((x) => x.tipo === t);
+  const blocco = (t, titolo) => per(t).length ? `<div class="card"><b>${titolo} (${per(t).length})</b><div class="mut" style="margin-top:6px">${per(t).map((x) => esc(x.nome)).join(" · ")}</div></div>` : "";
+  return `<div class="card"><h2>Controllo di ${r.totale} bozze ${bz.length ? "del catalogo" : "(lista dai video)"}</h2><div class="row"><span class="tag bad">${q.senzaFoto} senza foto</span><span class="tag y">${q.nomiGenerici} nomi generici</span><span class="tag y">${q.senzaPunti} senza punti</span><span class="tag">${q.famiglie} gruppi di premi simili</span><span class="tag">${q.doppioni} doppioni da controllare</span></div><p class="mut">Questo controllo non cambia niente: ti dice solo dove guardare.</p></div>
+  ${r.gruppi.map((x) => `<div class="card"><b>${x.tipo === "doppione" ? "Possibile doppione" : "Premi simili"}</b><p class="mut" style="margin:6px 0">${esc(x.testo)}</p><div>${x.nomi.map((n) => `<div>• ${esc(n)}</div>`).join("")}</div></div>`).join("")}
+  ${blocco("senza_foto", "Senza foto")}${blocco("nome_generico", "Nome troppo generico (aggiungi marca e modello)")}${blocco("senza_categoria", "Senza categoria")}`;
+}
+function assPunti(a) {
+  const gruppi = [...new Set(a.proposte.map((p) => p.gruppoMagg).filter(Boolean))];
+  const es = (gr) => { const p = a.proposte.find((x) => x.gruppoMagg === gr && x.valoreEuro); if (!p) return ""; return `<div class="mut" style="font-size:14px">Esempio: ${esc(p.nome)} (${EURO.format(p.valoreEuro)}) → ${scenariMagg(p.valoreEuro, { puntiPerEuro: g.settings.puntiPerEuro, arrotonda: a.params.arrotonda }, [0, 10, 20]).map((x) => `${x.pct > 0 ? "+" : ""}${x.pct}%: <b>${fmt(x.punti)}</b>`).join(" · ")} punti</div>`; };
+  return `<div class="card"><h2>Come si calcolano i punti</h2><p>Regola del gestionale: <b>1 € di valore = ${fmt(g.settings.puntiPerEuro)} punti</b> (si cambia in Impostazioni). Esempi: 5 € = ${fmt(5 * g.settings.puntiPerEuro)} · 10 € = ${fmt(10 * g.settings.puntiPerEuro)} · 100 € = ${fmt(100 * g.settings.puntiPerEuro)} punti.</p>
+  <p class="mut">Poi si può aggiungere una <b>maggiorazione</b> (in %) per gruppo di premi e si arrotonda al gradino che scegli. Le percentuali partono da 0: le decidi tu.</p>
+  <label>Arrotonda i punti a multipli di</label><input id="assarr" type="number" inputmode="numeric" value="${a.params.arrotonda}">
+  ${gruppi.map((gr) => `<label>Maggiorazione: ${esc(GRUPPI[gr] || gr)} (%)</label><input data-magg="${esc(gr)}" type="number" inputmode="decimal" value="${a.params.magg[gr] ?? 0}">${es(gr)}`).join("")}
+  <p><button class="btn pri" data-act="asssaveparams">Salva e ricalcola</button></p></div>`;
+}
 function vConvalida() {
   return `${top("Convalida buono")}<div class="card"><label>Codice del buono (es. ND-ABCD-EFGH)</label><input id="code" autocapitalize="characters" autocomplete="off" placeholder="ND-····-····" style="font-size:26px;text-transform:uppercase">
   <p><button class="btn ok" style="width:100%" data-act="redeem" data-code="#">Controlla e convalida</button></p>${S.p.res ? `<div class="${S.p.res.ok ? "card sub" : "err"}">${S.p.res.html}</div>` : ""}</div>`;
 }
-const TIPI = { accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", premi_importati: "Premi importati", pin_recuperato: "PIN recuperato", pin_scelto: "PIN scelto", cliente_modificato: "Cliente modificato", cliente_archiviato: "Cliente archiviato", fish_corrette: "Buoni omaggio corretti" };
+const TIPI = { proposte_importate: "Proposte premi importate", proposta_modificata: "Proposta premio modificata", proposta_scartata: "Proposta premio scartata", proposta_ripristinata: "Proposta premio ripristinata", parametri_punti_assistente: "Calcolo punti modificato", accumulo: "Accumulo", sottrazione: "Sottrazione", correzione: "Correzione", buono_emesso: "Buono emesso", buono_utilizzato: "Buono utilizzato", buono_annullato: "Buono annullato", giallo_emesso: "Giallo emesso", cliente_creato: "Nuovo cliente", utente_creato: "Nuovo utente", utente_attivato: "Utente attivato", utente_disattivato: "Utente disattivato", pin_cambiato: "PIN cambiato", impostazioni: "Impostazioni", premi_importati: "Premi importati", pin_recuperato: "PIN recuperato", pin_scelto: "PIN scelto", cliente_modificato: "Cliente modificato", cliente_archiviato: "Cliente archiviato", fish_corrette: "Buoni omaggio corretti" };
 function vStorico() {
   const es = g.history({ riquadroId: S.p.rid, limit: 300 });
   return `${top(S.p.rid ? "Storico del riquadro" : "Storico operazioni", S.p.rid ? "clienti" : "home")}<div class="card"><table><tr><th>Quando</th><th>Cosa</th><th>Punti</th><th>Chi</th><th>Dettagli</th></tr>${es.map((e) => `<tr><td>${dt(e.ts)}</td><td>${esc(TIPI[e.type] || e.type)}</td><td>${e.delta ? (e.delta > 0 ? "+" : "") + fmt(e.delta) : ""}</td><td>${esc(e.userName)}</td><td>${esc(e.note || "")}</td></tr>`).join("") || `<tr><td colspan=5 class="mut">Ancora niente.</td></tr>`}</table></div>`;
@@ -334,7 +402,7 @@ function vGuida() {
    <li>Non usare l'app su un altro iPad o telefono per i dati veri: ognuno ha i suoi.</li>
    <li>Non dire a nessuno il tuo PIN.</li></ul></div>`;
 }
-const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, guida: vGuida, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni, online: vOnline };
+const VIEWS = { home: vHome, nuovo: vNuovo, clienti: vClienti, cliente: vCliente, buono: vBuono, convalida: vConvalida, scan: vScan, guida: vGuida, catalogo: vCatalogo, inventario: vInventario, storico: vStorico, impostazioni: vImpostazioni, online: vOnline, assistente: vAssistente };
 function render() {
   let html;
   if (S.recovery) html = vRecovery();
@@ -342,7 +410,7 @@ function render() {
   else if (!g.user) html = vLogin();
   else {
     let v = S.view;
-    if (v === "impostazioni" && g.user.ruolo !== "admin") v = "home";
+    if ((v === "impostazioni" || v === "assistente") && g.user.ruolo !== "admin") v = "home";
     html = (VIEWS[v] || vHome)();
   }
   $app.innerHTML = html; collegaEtichette($app);
@@ -414,6 +482,37 @@ const ACT = {
   },
   openprize: (d) => { S.sheet = d.id; render(); },
   closesheet: () => { S.sheet = null; render(); },
+  asstab: (d) => { S.ass.tab = d.v; render(); },
+  assfilter: (d) => { S.ass[d.k] = d.v; render(); },
+  assimport: async () => {
+    toast("Carico le proposte…");
+    try {
+      const j = await (await fetch(new URL("data/assistente/proposte.json", location.href))).json(), r = proposteDaRicerca(j);
+      const out = await g.importaProposte(r.proposte); S.ass.tab = "bozze"; S.ass.stato = "bozza"; render();
+      await confirmBox("Proposte caricate", `${out.nuove} nuove bozze${out.saltate.length ? `, ${out.saltate.length} già presenti (non toccate)` : ""}${r.errori.length + out.errori.length ? `, ${r.errori.length + out.errori.length} scartate perché non valide` : ""}. Sono solo bozze: controllale e approva quelle che ti piacciono. Ricerca del ${j.data || ""}.`, "Ho capito");
+    } catch (e) { toast(e instanceof AppError ? e.message : "Non riesco a caricare le proposte: serve internet la prima volta.", true); }
+  },
+  assadd: async () => { const t = document.getElementById("assrichieste")?.value || ""; const r = await run(() => g.aggiungiRichieste(t)); if (r === undefined) return; toast(`${r.nuove} da cercare${r.saltate.length ? `, ${r.saltate.length} già nella lista` : ""}`); S.ass.tab = "cerca"; render(); },
+  assidea: async (d) => { const r = await run(() => g.aggiungiRichieste(d.v)); if (r === undefined) return; toast(r.nuove ? "Aggiunto alla lista da cercare" : "Già nella lista"); render(); },
+  assexport: async () => { const dc = g.assistente.proposte.filter((p) => p.daCercare && p.stato === "bozza"); await download("premi-da-cercare.json", JSON.stringify({ data: new Date().toISOString().slice(0, 10), daCercare: dc.map((p) => p.nome) }, null, 1)); },
+  assanalizza: async () => { try { S.ass.lista = (await (await fetch(new URL("data/bozza/lista.json", location.href))).json()).premi.map((p) => ({ id: p.id, nome: p.nome, categoria: p.categoria, foto: !!p.foto, punti: 0 })); render(); } catch { toast("Non riesco a leggere la lista: serve internet la prima volta.", true); } },
+  assedit: async (d) => {
+    const p = g.assistente.proposte.find((x) => x.id === d.id); if (!p) return;
+    const v = await ask("Modifica la proposta", [{ name: "nome", label: "Nome (marca e modello)", value: p.nome }, { name: "categoria", label: "Categoria", value: p.categoria }, { name: "descrizione", label: "Descrizione (la vedranno i clienti: niente prezzi)", type: "textarea", rows: 3, value: p.descrizione }, { name: "valoreEuro", label: "Valore del prodotto in euro (solo per te)", mode: "decimal", value: p.valoreEuro ?? "" }, { name: "punti", label: "Punti scelti da te (vuoto = usa il calcolo)", type: "number", mode: "numeric", value: p.punti ?? "" }, { type: "photo", name: "foto", label: p.foto ? "Cambia la foto" : "Foto del prodotto esatto", value: p.foto }], "Salva", "Se scrivi i punti a mano, il calcolo dal valore non viene usato.");
+    if (!v) return; const campi = { nome: v.nome, categoria: v.categoria, descrizione: v.descrizione, valoreEuro: v.valoreEuro, punti: v.punti }; if (v.foto) campi.foto = v.foto;
+    if (await run(() => g.salvaProposta(d.id, campi))) { toast("Salvato"); render(); }
+  },
+  assapprove: async (d) => {
+    const p = g.assistente.proposte.find((x) => x.id === d.id); if (!p) return; const pt = await g.puntiProposta(d.id).catch(() => null);
+    if (!(await confirmBox("Approvare questo premio?", `Crea “${p.nome}” nel catalogo con ${pt ? fmt(pt) + " punti" : "punti da inserire"}, quantità 0: i pezzi li carichi tu dall'Inventario. ${p.foto ? "" : "Attenzione: manca la foto. "}Il prezzo in euro NON viene copiato nel catalogo.`, "Sì, approva"))) return;
+    if (await run(() => g.approvaProposta(d.id))) { toast("Premio creato nel catalogo"); render(); }
+  },
+  assdiscard: async (d) => { if (await run(() => g.scartaProposta(d.id, true))) { toast("Scartata (puoi ripristinarla)"); render(); } },
+  assrestore: async (d) => { if (await run(() => g.scartaProposta(d.id, false))) render(); },
+  asssaveparams: async () => {
+    const magg = {}; document.querySelectorAll("[data-magg]").forEach((i) => { magg[i.dataset.magg] = i.value === "" ? 0 : Number(i.value); });
+    if (await run(() => g.salvaParametriAssistente({ arrotonda: document.getElementById("assarr").value, magg }))) { toast("Punti ricalcolati"); render(); }
+  },
   catfilter: (d) => { S.cat[d.k] = d.v; render(); },
   catarch: () => { S.cat.archived = !S.cat.archived; render(); },
   invfilter: (d) => { S.inv[d.k] = d.v; render(); },

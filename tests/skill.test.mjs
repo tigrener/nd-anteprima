@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import path from "node:path";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const DIR = path.join(ROOT, ".claude/skills"), nomi = ["audit-gestionale", "test-offline", "sicurezza-buoni", "backup-check", "inventario-check", "release-sicura", "nd-design-system"];
+const DIR = path.join(ROOT, ".claude/skills"), nomi = ["audit-gestionale", "test-offline", "sicurezza-buoni", "backup-check", "inventario-check", "release-sicura", "nd-design-system", "assistente-premi", "calcolo-punti-premi"];
 test("esistono le 7 skill del progetto", () => { for (const n of nomi) assert.ok(fs.existsSync(path.join(DIR, n, "SKILL.md")), n); });
 for (const n of nomi) {
   const t = fs.readFileSync(path.join(DIR, n, "SKILL.md"), "utf8");

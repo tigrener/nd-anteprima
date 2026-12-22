@@ -133,10 +133,10 @@ function fnBody(src, name) {
 // ---------- 5. RETE: chiamate di rete ammesse ----------
 {
   const found = [];
-  for (const f of files.filter((x) => /^src\/(?!vendor).*\.js$/.test(x))) read(f).split("\n").forEach((l, i) => { if (/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/.test(l)) found.push(`${f}:${i + 1}${/data\/bozza|it\.foto/.test(l) ? " [bozza]" : ""}`); });
+  for (const f of files.filter((x) => /^src\/(?!vendor).*\.js$/.test(x))) read(f).split("\n").forEach((l, i) => { if (/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/.test(l)) found.push(`${f}:${i + 1}${/data\/bozza|data\/assistente|it\.foto/.test(l) ? " [bozza]" : ""}`); });
   const allowed = (x) => /^src\/(backup|cloud)\.js/.test(x) || /^src\/app\.js:\d+ \[bozza\]/.test(x); // backup Drive + servizio clienti (dati inseriti dall'utente) + caricamento bozza locale
   const odd = found.filter((x) => !allowed(x));
-  if (odd.length) add("AVVISO", "rete", "Chiamate di rete in punti non previsti", odd); else add("OK", "rete", "Le uniche chiamate di rete sono il backup su Drive (codice+indirizzo inseriti dall'utente) e la bozza locale");
+  if (odd.length) add("AVVISO", "rete", "Chiamate di rete in punti non previsti", odd); else add("OK", "rete", "Le uniche chiamate di rete sono il backup su Drive (codice+indirizzo inseriti dall'utente) e il caricamento delle bozze/proposte locali");
 }
 
 // ---------- 6. PERMESSI: ogni operazione che modifica dati controlla chi la fa ----------
@@ -212,6 +212,18 @@ function fnBody(src, name) {
   }
   for (const f of files.filter((x) => /^(src|c)\/.*\.js$/.test(x) && !x.startsWith("src/vendor/"))) read(f).split("\n").forEach((l, i) => { if (/\son(click|load|error)=["']/.test(l) || /javascript:/.test(l)) bad.push(`${f}:${i + 1}: gestore di eventi scritto nel testo della pagina`); });
   if (bad.length) add("ERRORE", "csp", "Politica di sicurezza dei contenuti (CSP) debole o mancante", bad); else add("OK", "csp", `Politica di sicurezza (CSP) presente e restrittiva su ${pagine.length} pagine: niente script o gestori scritti nella pagina, indirizzi esterni solo Firebase e Google`);
+}
+
+// ---------- assistente premi: i prezzi in euro restano interni ----------
+{
+  const pubblici = files.filter((x) => /^c\/.*\.(js|html)$/.test(x) || ["src/mirror.js", "src/sync.js", "src/cloud.js", "src/online.js", "firebase/firestore.rules"].includes(x));
+  const leak = pubblici.filter((f) => /valoreEuro|fontePrezzo|assistente/i.test(read(f)));
+  if (leak.length) add("ERRORE", "assistente-euro", "Le proposte dell'assistente premi (con prezzi in euro) compaiono in file visibili ai clienti o inviati online", leak);
+  else add("OK", "assistente-euro", "I prezzi dell'assistente premi non compaiono nelle pagine clienti né nello specchio online");
+  try {
+    const j = JSON.parse(read("data/assistente/proposte.json")), male = j.proposte.filter((x) => x.stato && x.stato !== "bozza" || (x.valoreEuro != null && (!x.fontePrezzo?.url || !x.fontePrezzo?.data)) || x.foto || /€|\beuro\b/i.test(x.descrizione || ""));
+    if (male.length) add("ERRORE", "assistente-dati", "Proposte non valide (non in bozza, senza fonte/data del prezzo, con foto finta o prezzo nella descrizione)", male.map((x) => x.nome)); else add("OK", "assistente-dati", `${j.proposte.length} proposte: tutte in bozza, con fonte e data del prezzo, senza foto inventate`);
+  } catch (e) { add("ERRORE", "assistente-dati", "data/assistente/proposte.json non leggibile: " + e.message); }
 }
 
 // ---------- rapporto ----------

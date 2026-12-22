@@ -1,6 +1,8 @@
 // NIGHT AND DAY CLAUDI — gestionale: logica (punti, riquadri, buoni, utenti, backup)
 // Nessuna grafica qui dentro: così si può testare. I dati stanno in un "archivio" (db.js).
 
+import { calcolaPunti, validaProposta, normalizzaNome } from "./assistente.js";
+
 export const STORES = ["users", "customers", "riquadri", "vouchers", "ledger", "settings", "prizes", "movements"];
 export const BANDS = [["tutti", "Tutti", 0, Infinity], ["b1", "Fino a 5.000", 0, 5000], ["b2", "5.000 – 10.000", 5001, 10000], ["b3", "10.000 – 25.000", 10001, 25000], ["b4", "25.000 – 50.000", 25001, 50000], ["b5", "Oltre 50.000", 50001, Infinity]];
 export const DEFAULT_SETTINGS = {
@@ -554,6 +556,79 @@ export class Gestionale {
     });
     return out;
   }
+
+  // ---- ASSISTENTE PREMI: proposte in BOZZA. Il catalogo ufficiale e l'inventario cambiano SOLO quando un amministratore approva una proposta. ----
+  get assistente() {
+    const r = this.data.settings.find((x) => x.id === "assistente");
+    return structuredClone({ proposte: r?.proposte || [], params: { arrotonda: 500, magg: {}, ...(r?.params || {}) } });
+  }
+  #assRec(t) { const r = t.get("settings", "assistente") || { id: "assistente", proposte: [], params: { arrotonda: 500, magg: {} } }; r.params = { arrotonda: 500, magg: {}, ...(r.params || {}) }; return r; }
+  /** mette in bozza le proposte della ricerca. Nomi già presenti (in qualsiasi stato): saltati, mai sovrascritti. */
+  async importaProposte(list) {
+    this.#need("admin"); const out = { nuove: 0, saltate: [], errori: [] };
+    await this.#tx((t) => {
+      const rec = this.#assRec(t), noti = new Set(rec.proposte.flatMap((p) => [p.id, normalizzaNome(p.nome)]));
+      (Array.isArray(list) ? list : []).forEach((raw, i) => {
+        let p; try { p = validaProposta(raw); } catch (e) { return out.errori.push({ riga: i + 1, msg: e.message }); }
+        if (noti.has(p.id) || noti.has(normalizzaNome(p.nome))) return out.saltate.push(p.nome);
+        noti.add(p.id); noti.add(normalizzaNome(p.nome)); rec.proposte.push({ ...p, creata: this.now() }); out.nuove++;
+      });
+      if (out.nuove) { t.put("settings", rec); this.#log(t, { type: "proposte_importate", delta: 0, note: `${out.nuove} proposte premio in bozza` }); }
+    });
+    return out;
+  }
+  /** un nome per riga → proposta "da cercare" (senza prezzo): la ricerca vera la fa Claude Code con la skill assistente-premi */
+  async aggiungiRichieste(testo) {
+    const nomi = [...new Set(String(testo || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean))];
+    if (!nomi.length) fail("Scrivi almeno un prodotto da cercare (uno per riga).");
+    return this.importaProposte(nomi.map((nome) => ({ nome, daCercare: true, fiducia: "bassa", avvisi: ["Prezzo da cercare: non ancora cercato."] })));
+  }
+  async salvaProposta(id, campi) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const rec = this.#assRec(t), i = rec.proposte.findIndex((p) => p.id === id); if (i < 0) fail("Proposta non trovata.");
+      const old = rec.proposte[i]; if (old.stato === "approvata") fail("Questa proposta è già stata approvata: modifica il premio nel catalogo.");
+      const ok = {}; for (const k of ["nome", "marca", "modello", "categoria", "descrizione", "valoreEuro", "punti", "foto", "nota"]) if (k in campi) ok[k] = campi[k];
+      let n; try { n = validaProposta({ ...old, ...ok, id: old.id }); } catch (e) { fail(e.message); }
+      if ("valoreEuro" in ok && n.valoreEuro != null) n.daCercare = false;
+      rec.proposte[i] = { ...n, stato: old.stato, creata: old.creata, prizeId: old.prizeId };
+      t.put("settings", rec); this.#log(t, { type: "proposta_modificata", delta: 0, note: n.nome });
+    });
+  }
+  async scartaProposta(id, scarta = true) {
+    this.#need("admin");
+    await this.#tx((t) => { const rec = this.#assRec(t), p = rec.proposte.find((x) => x.id === id); if (!p) fail("Proposta non trovata."); if (p.stato === "approvata") fail("Questa proposta è già stata approvata."); p.stato = scarta ? "scartata" : "bozza"; t.put("settings", rec); this.#log(t, { type: scarta ? "proposta_scartata" : "proposta_ripristinata", delta: 0, note: p.nome }); });
+  }
+  /** punti proposti: quelli scritti a mano, altrimenti valore × regola punti × maggiorazione del gruppo */
+  async puntiProposta(id) {
+    const a = this.assistente, p = a.proposte.find((x) => x.id === id); if (!p) fail("Proposta non trovata.");
+    return p.punti ?? calcolaPunti(p.valoreEuro, { puntiPerEuro: this.settings.puntiPerEuro, maggiorazione: a.params.magg[p.gruppoMagg] || 0, arrotonda: a.params.arrotonda });
+  }
+  async salvaParametriAssistente({ arrotonda, magg } = {}) {
+    this.#need("admin");
+    await this.#tx((t) => {
+      const rec = this.#assRec(t);
+      if (arrotonda !== undefined) { const n = Number(arrotonda); if (!Number.isInteger(n) || n < 1 || n > 10000) fail("L'arrotondamento deve essere un numero intero tra 1 e 10.000."); rec.params.arrotonda = n; }
+      if (magg !== undefined) for (const [k, v] of Object.entries(magg || {})) { const n = Number(v); if (!Number.isFinite(n) || n < -50 || n > 200) fail("La maggiorazione deve stare tra −50% e +200%."); rec.params.magg[k] = n; }
+      t.put("settings", rec); this.#log(t, { type: "parametri_punti_assistente", delta: 0, note: `arrotondamento ${rec.params.arrotonda}, maggiorazioni ${JSON.stringify(rec.params.magg)}` });
+    });
+  }
+  /** approva: crea UN premio nel catalogo (quantità 0, nessun movimento di magazzino, nessun prezzo in euro) e chiude la proposta */
+  async approvaProposta(id) {
+    this.#need("admin");
+    return this.#tx((t) => {
+      const rec = this.#assRec(t), p = rec.proposte.find((x) => x.id === id); if (!p) fail("Proposta non trovata.");
+      if (p.stato === "approvata") fail("Questa proposta è già stata approvata.");
+      const punti = p.punti ?? calcolaPunti(p.valoreEuro, { puntiPerEuro: this.settings.puntiPerEuro, maggiorazione: rec.params.magg[p.gruppoMagg] || 0, arrotonda: rec.params.arrotonda });
+      if (!punti) fail("Mancano i punti: scrivili a mano oppure inserisci un valore del prodotto.");
+      if (t.all("prizes").some((x) => !x.archiviato && x.nome.toLowerCase() === p.nome.toLowerCase())) fail("Nel catalogo c'è già un premio con questo nome.");
+      const pr = t.put("prizes", { id: uid("p"), nome: p.nome, descrizione: p.descrizione || "", categoria: p.categoria || "", foto: p.foto || null, punti, minimo: 2, qta: 0, archiviato: false, creato: this.now() });
+      p.stato = "approvata"; p.prizeId = pr.id; t.put("settings", rec);
+      this.#log(t, { type: "premio_creato", delta: 0, note: `${p.nome} · ${punti} punti (da assistente premi)` });
+      return pr.id;
+    });
+  }
+
   stockState(p) { if (p.bozza) return "bozza"; return p.qta <= 0 ? "esaurito" : p.qta <= p.minimo ? "bassa" : "ok"; }
   /** elenco per il catalogo: ricerca, fascia di punti, stato, archiviati */
   listPrizes({ q = "", band = "tutti", stato = "tutti", archived = false } = {}) {

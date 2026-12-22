@@ -1,0 +1,1014 @@
+{
+ "versione": 1,
+ "data": "2026-12-22",
+ "nota": "Proposte preparate da Claude Code con ricerche sul web del 22/12/2026. Sono tutte BOZZE: prezzi indicativi e interni, da ricontrollare. Le foto NON sono incluse: per ogni prodotto c'è la pagina da cui prenderla a mano.",
+ "proposte": [
+  {
+   "id": "friggitrice-electrolux-5l",
+   "nome": "Friggitrice ad aria Electrolux 5 L",
+   "marca": "Electrolux",
+   "modello": "5 litri",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Friggitrice ad aria da 5 litri, cucina con poco olio.",
+   "valoreEuro": 79.99,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.tomshw.it/altro/friggitrice-ad-aria-electrolux-al-58-7999eur-e-il-minimo-di-sempre",
+    "nome": "Tom's Hardware Italia (offerta 11/12/2026)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Prezzo in offerta (minimo storico): il valore normale è più alto."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "friggitrice-hisense-5-2l",
+   "nome": "Friggitrice ad aria Hisense 5,2 L",
+   "marca": "Hisense",
+   "modello": "5,2 litri",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Friggitrice ad aria da 5,2 litri.",
+   "valoreEuro": 74.99,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.tomshw.it/hardware/hisense-friggitrice-ad-aria-in-offerta-a-soli-75eur-2026-04-29",
+    "nome": "Tom's Hardware Italia (offerta Amazon 29/04/2026)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Prezzo di una vecchia offerta (aprile 2026): ricontrollalo."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "friggitrice-cosori-iconic-single",
+   "nome": "Friggitrice ad aria Cosori ICONIC Single",
+   "marca": "Cosori",
+   "modello": "ICONIC Single",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Friggitrice ad aria di fascia alta, in Italia da gennaio 2026.",
+   "valoreEuro": 249,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.macitynet.it/cosori-iconic-single/",
+    "nome": "Macitynet",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Fascia alta: valuta se tenerla tra i premi di maggior valore."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "friggitrice-philips-airfryer-xxl",
+   "nome": "Friggitrice ad aria Philips Airfryer XXL",
+   "marca": "Philips",
+   "modello": "Airfryer XXL",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Friggitrice ad aria grande, per famiglie.",
+   "valoreEuro": 195,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.tomshw.it/offerte/migliori-friggitrici-ad-aria",
+    "nome": "Tom's Hardware Italia (offerte friggitrici)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Data e negozio del prezzo non indicati nella fonte: ricontrolla."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "tostapane-russell-hobbs-chester",
+   "nome": "Tostapane Russell Hobbs Chester 23310-57 (2 fette)",
+   "marca": "Russell Hobbs",
+   "modello": "Chester 23310-57",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Tostapane a 2 fette da 1200 W.",
+   "valoreEuro": 39.99,
+   "intervallo": [
+    34.99,
+    39.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.yeppon.it/collections/tostapane-russell-hobbs",
+    "nome": "Yeppon",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Possibile sovrapposizione con la bozza “Tostapane digitale”."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "tostapane-delonghi-ctlap2203",
+   "nome": "Tostapane De'Longhi CTLAP2203 (2 fette)",
+   "marca": "De'Longhi",
+   "modello": "CTLAP2203",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Tostapane da 550 W.",
+   "valoreEuro": 39.99,
+   "intervallo": [
+    36.99,
+    39.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.yeppon.it/collections/tostapane-piastra",
+    "nome": "Yeppon (elenco tostapane)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "La fonte è una pagina di elenco, non la scheda del prodotto.",
+    "Possibile sovrapposizione con la bozza “Tostapane digitale”."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "tostapane-ariete-159-toastime",
+   "nome": "Tostapane Ariete 159 Toastime",
+   "marca": "Ariete",
+   "modello": "159 Toastime",
+   "categoria": "Piccoli elettrodomestici",
+   "descrizione": "Tostapane economico da 700 W.",
+   "valoreEuro": 23.99,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.yeppon.it/collections/tostapane-piastra",
+    "nome": "Yeppon (elenco tostapane)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "La fonte è una pagina di elenco, non la scheda del prodotto.",
+    "Possibile sovrapposizione con la bozza “Tostapane digitale”."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nespresso-essenza-mini",
+   "nome": "Macchina caffè Nespresso Essenza Mini",
+   "marca": "Nespresso",
+   "modello": "Essenza Mini",
+   "categoria": "Macchine da caffè",
+   "descrizione": "Macchina a capsule Nespresso, piccola e compatta.",
+   "valoreEuro": 119,
+   "intervallo": [
+    99,
+    119
+   ],
+   "fontePrezzo": {
+    "url": "https://www.nespresso.com/it/en/order/machines/original/essenza-mini-ruby-red",
+    "nome": "Nespresso Italia",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.nespresso.com/it/en/order/machines/original/essenza-mini-ruby-red",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Il prezzo sul sito ufficiale è 119; con offerte per nuovi clienti si trova a 99.",
+    "Possibile sovrapposizione con le bozze delle macchine del caffè."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nespresso-inissia",
+   "nome": "Macchina caffè Nespresso Inissia",
+   "marca": "Nespresso",
+   "modello": "Inissia",
+   "categoria": "Macchine da caffè",
+   "descrizione": "Macchina a capsule Nespresso, facile e veloce.",
+   "valoreEuro": 99.99,
+   "intervallo": [
+    79,
+    99.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.unieuro.it/online/Macchine-caff/Inissia-pidKRUXN1005K",
+    "nome": "Unieuro",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Esistono promozioni (circa 79) per i nuovi clienti Nespresso.",
+    "Possibile sovrapposizione con le bozze delle macchine del caffè."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "dolcegusto-piccolo-xs",
+   "nome": "Macchina caffè Nescafé Dolce Gusto Piccolo XS",
+   "marca": "Krups / De'Longhi",
+   "modello": "Piccolo XS",
+   "categoria": "Macchine da caffè",
+   "descrizione": "Macchina a capsule Nescafé Dolce Gusto, la più compatta.",
+   "valoreEuro": 54.99,
+   "intervallo": [
+    46.99,
+    79.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.trovaprezzi.it/macchine-da-caffe/prezzi-scheda-prodotto/de_longhi_nescafe_dolce_gusto_piccolo_xs",
+    "nome": "Trovaprezzi",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Prezzi molto diversi tra negozi e offerte stagionali."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "dolcegusto-mini-me",
+   "nome": "Macchina caffè Nescafé Dolce Gusto Mini Me",
+   "marca": "Krups",
+   "modello": "Mini Me KP123",
+   "categoria": "Macchine da caffè",
+   "descrizione": "Macchina a capsule Nescafé Dolce Gusto, piccola.",
+   "valoreEuro": 69.99,
+   "intervallo": [
+    61.99,
+    69.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.yeppon.it/collections/mini-me-nescafe",
+    "nome": "Yeppon",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [],
+   "nota": ""
+  },
+  {
+   "id": "ps5-slim-digital",
+   "nome": "PlayStation 5 Slim Digital Edition",
+   "marca": "Sony",
+   "modello": "PS5 Slim Digital",
+   "categoria": "Tecnologia",
+   "descrizione": "Console PlayStation 5 Slim, versione senza lettore di dischi.",
+   "valoreEuro": 599.99,
+   "intervallo": [
+    399,
+    599.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.mediaworld.it/it/product/_playstation-5-digital-edition-slim-a-colori-bianconero-bianco-nero-171276906.html",
+    "nome": "MediaWorld (scheda); prezzo ufficiale PlayStation del 04/11/2026 riportato da una ricerca",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.mediaworld.it/it/product/_playstation-5-digital-edition-slim-a-colori-bianconero-bianco-nero-171276906.html",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "premio-speciale",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Le fonti sono in disaccordo (da 399 a 599,99): controlla il prezzo sul negozio prima di usarlo.",
+    "A dicembre 2026 la disponibilità nei negozi italiani era scarsa.",
+    "Esiste anche PS5 Pro: la Slim non è il modello più potente."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "iphone-13-128gb-buono-ricondizionato",
+   "nome": "iPhone 13 128 GB ricondizionato (condizione Buono)",
+   "marca": "Apple",
+   "modello": "iPhone 13, 128 GB",
+   "categoria": "Tecnologia",
+   "descrizione": "iPhone 13 ricondizionato da 128 GB, sbloccato per tutti gli operatori. Condizione: buona.",
+   "valoreEuro": 263,
+   "intervallo": [
+    235,
+    313
+   ],
+   "fontePrezzo": {
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-13/by-loop-mobile",
+    "nome": "RefurbMe (confronto prezzi, include Back Market)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.backmarket.es/es-es/p/iphone-13-128-gb-libre/ec975bb8-df95-43a5-b04d-de63378f4a12",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "iphone-ricondizionato",
+   "fiducia": "media",
+   "avvisi": [
+    "Prezzo da un confronto italiano: la pagina italiana di Back Market non è stata trovata.",
+    "Back Market Spagna: 128 GB a circa 262–313 a seconda della condizione.",
+    "Ricondizionato: controlla garanzia e stato della batteria."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "iphone-13-128gb-eccellente-ricondizionato",
+   "nome": "iPhone 13 128 GB ricondizionato (condizione Eccellente)",
+   "marca": "Apple",
+   "modello": "iPhone 13, 128 GB",
+   "categoria": "Tecnologia",
+   "descrizione": "iPhone 13 ricondizionato da 128 GB, sbloccato per tutti gli operatori. Condizione: eccellente.",
+   "valoreEuro": 280,
+   "intervallo": [
+    263,
+    313
+   ],
+   "fontePrezzo": {
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-13/by-loop-mobile",
+    "nome": "RefurbMe (confronto prezzi, include Back Market)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.backmarket.es/es-es/p/iphone-13-128-gb-libre/ec975bb8-df95-43a5-b04d-de63378f4a12",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "iphone-ricondizionato",
+   "fiducia": "media",
+   "avvisi": [
+    "La pagina di RefurbMe non distingue con certezza i 128 GB: controlla la memoria.",
+    "Ricondizionato: controlla garanzia e stato della batteria."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "iphone-14-128gb-discreto-ricondizionato",
+   "nome": "iPhone 14 128 GB ricondizionato (condizione Discreto)",
+   "marca": "Apple",
+   "modello": "iPhone 14, 128 GB",
+   "categoria": "Tecnologia",
+   "descrizione": "iPhone 14 ricondizionato da 128 GB, sbloccato. Condizione: discreta, con segni d'uso.",
+   "valoreEuro": 310,
+   "intervallo": [
+    293,
+    326
+   ],
+   "fontePrezzo": {
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-14/by-backmarket",
+    "nome": "RefurbMe – Back Market",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-14/sku/MPUN3",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "iphone-ricondizionato",
+   "fiducia": "media",
+   "avvisi": [
+    "Due rilevazioni diverse (293 e 326): il prezzo cambia spesso.",
+    "Ricondizionato: controlla garanzia e stato della batteria."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "iphone-14-128gb-eccellente-ricondizionato",
+   "nome": "iPhone 14 128 GB ricondizionato (condizione Eccellente)",
+   "marca": "Apple",
+   "modello": "iPhone 14, 128 GB",
+   "categoria": "Tecnologia",
+   "descrizione": "iPhone 14 ricondizionato da 128 GB, sbloccato. Condizione: eccellente.",
+   "valoreEuro": 329,
+   "intervallo": [
+    310,
+    349
+   ],
+   "fontePrezzo": {
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-14/by-backmarket",
+    "nome": "Confronto prezzi (Back Market, grado Eccellente)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "da-verificare",
+    "url": "https://www.refurb.me/it/refurbished/iphone/iphone-14/sku/MPUN3",
+    "fonte": "Pagina del prodotto: da controllare e scaricare a mano"
+   },
+   "gruppoMagg": "iphone-ricondizionato",
+   "fiducia": "media",
+   "avvisi": [
+    "Amazon Renewed ha un esemplare in grado Buono a 305 con 1 anno di garanzia (un'alternativa a Back Market).",
+    "Ricondizionato: controlla garanzia e stato della batteria."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "airpods-4",
+   "nome": "Apple AirPods 4",
+   "marca": "Apple",
+   "modello": "AirPods 4",
+   "categoria": "Tecnologia",
+   "descrizione": "Auricolari wireless Apple, quarta generazione.",
+   "valoreEuro": 149,
+   "intervallo": [
+    149,
+    159
+   ],
+   "fontePrezzo": {
+    "url": "https://www.apple.com/it/shop/select-airpods",
+    "nome": "Apple Italia",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Il modello con cancellazione del rumore costa di più (199 al lancio)."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "airpods-pro-3",
+   "nome": "Apple AirPods Pro 3",
+   "marca": "Apple",
+   "modello": "AirPods Pro 3",
+   "categoria": "Tecnologia",
+   "descrizione": "Auricolari wireless Apple con cancellazione del rumore.",
+   "valoreEuro": 249,
+   "intervallo": [
+    199,
+    249
+   ],
+   "fontePrezzo": {
+    "url": "https://www.mediaworld.it/it/product/_apple-airpods-pro-3-187780.html",
+    "nome": "MediaWorld (prezzo consigliato)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "249 è il prezzo consigliato; i negozi lo vendono anche a circa 199.",
+    "Il prezzo ufficiale Apple Italia non è stato confermato."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "anker-nano-power-bank-10000",
+   "nome": "Power bank Anker Nano 10.000 mAh",
+   "marca": "Anker",
+   "modello": "Nano Power Bank 10000",
+   "categoria": "Tecnologia",
+   "descrizione": "Batteria portatile 10.000 mAh con cavo USB-C integrato.",
+   "valoreEuro": 42.99,
+   "intervallo": [
+    28,
+    49.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.smartworld.it/tecnologia/power-bank-anker-nano-10000mah-cavo-integrato-ricarica-rapida-sconto.html",
+    "nome": "SmartWorld (Amazon)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Il prezzo cambia molto con le offerte."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "anker-zolo-power-bank-10k",
+   "nome": "Power bank Anker Zolo 10K 22,5 W",
+   "marca": "Anker",
+   "modello": "Zolo 10K",
+   "categoria": "Tecnologia",
+   "descrizione": "Batteria portatile 10.000 mAh con cavo USB-C integrato.",
+   "valoreEuro": 29.99,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.unieuro.it/online/Powerbank/Anker-Zolo-Power-Bank-10-K-225-W-cavo-USB-C-integrato-pidANKA110DH11",
+    "nome": "Unieuro",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [],
+   "nota": ""
+  },
+  {
+   "id": "xiaomi-smart-band-9",
+   "nome": "Xiaomi Smart Band 9",
+   "marca": "Xiaomi",
+   "modello": "Smart Band 9",
+   "categoria": "Tecnologia",
+   "descrizione": "Braccialetto smart per sport e notifiche.",
+   "valoreEuro": null,
+   "intervallo": null,
+   "fontePrezzo": null,
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Prezzo non trovato: da cercare."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "jbl-go-4",
+   "nome": "Cassa bluetooth JBL Go 4",
+   "marca": "JBL",
+   "modello": "Go 4",
+   "categoria": "Audio",
+   "descrizione": "Piccola cassa bluetooth portatile e resistente all'acqua.",
+   "valoreEuro": 40,
+   "intervallo": [
+    32.98,
+    49.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.trovaprezzi.it/diffusori/prezzi-scheda-prodotto/jbl_go_4",
+    "nome": "Trovaprezzi",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Possibile sovrapposizione con le molte bozze di casse bluetooth: valuta se tenerne meno e di marca."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "jbl-flip-6",
+   "nome": "Cassa bluetooth JBL Flip 6",
+   "marca": "JBL",
+   "modello": "Flip 6",
+   "categoria": "Audio",
+   "descrizione": "Cassa bluetooth portatile di fascia media.",
+   "valoreEuro": 129.85,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.mediaworld.it/it/product/_cassa-bluetooth-jbl-flip-6-94973596.html",
+    "nome": "MediaWorld (minimo ultimi 30 giorni)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Esiste il modello più recente: controlla se Flip 6 è ancora quello venduto."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nerf-elite-2-0-motoblitz-cs-10",
+   "nome": "Nerf Elite 2.0 Motoblitz CS-10",
+   "marca": "Hasbro",
+   "modello": "Nerf Elite 2.0 Motoblitz CS-10",
+   "categoria": "Giocattoli",
+   "descrizione": "Blaster giocattolo a dardi di gommapiuma, per 8 anni e più.",
+   "valoreEuro": 50,
+   "intervallo": [
+    44.08,
+    54.55
+   ],
+   "fontePrezzo": {
+    "url": "https://www.trovaprezzi.it/prezzo_armi-giocattolo-nerf_nerf_elite_2.0_motoblitz.aspx",
+    "nome": "Trovaprezzi",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Giocattolo: controlla la marcatura CE e l'età indicata sulla confezione.",
+    "La conformità alle norme non è stata verificata."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nerf-elite-2-0-sd-1",
+   "nome": "Nerf Elite 2.0 SD-1 (Volt o Ace)",
+   "marca": "Hasbro",
+   "modello": "Nerf Elite 2.0 SD-1",
+   "categoria": "Giocattoli",
+   "descrizione": "Blaster giocattolo a dardi di gommapiuma, economico.",
+   "valoreEuro": 17.9,
+   "intervallo": null,
+   "fontePrezzo": {
+    "url": "https://www.trovaprezzi.it/armi-giocattolo-nerf/prezzi-scheda-prodotto/nerf_elite_2_0_ace_sd_1-v",
+    "nome": "Trovaprezzi",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Il nome non è certo: una fonte dice Volt SD-1, la pagina dice Ace SD-1.",
+    "Spedizione (circa 6,50) esclusa dal prezzo.",
+    "Giocattolo: controlla la marcatura CE e l'età indicata."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "slinky-originale",
+   "nome": "Molla Slinky originale",
+   "marca": "Slinky",
+   "modello": "Original",
+   "categoria": "Giocattoli",
+   "descrizione": "La famosa molla che scende da sola le scale.",
+   "valoreEuro": 12,
+   "intervallo": [
+    7.33,
+    16.9
+   ],
+   "fontePrezzo": {
+    "url": "https://www.trovaprezzi.it/giocattoli/offerte/molla-slinky",
+    "nome": "Trovaprezzi",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Prezzo da una pagina di confronto di ottobre 2025: ricontrollalo."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "funko-pop-standard",
+   "nome": "Funko Pop! figura da collezione",
+   "marca": "Funko",
+   "modello": "Pop! standard",
+   "categoria": "Giocattoli",
+   "descrizione": "Figura da collezione Funko Pop!, il personaggio si sceglie al momento dell'acquisto.",
+   "valoreEuro": 15,
+   "intervallo": [
+    12.99,
+    16.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.unieuro.it/online/Giocattoli/80038-pidITY274414",
+    "nome": "Unieuro",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Va scelto il personaggio: il prezzo cambia poco."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "fidget-spinner",
+   "nome": "Fidget spinner / gadget antistress",
+   "marca": "",
+   "modello": "",
+   "categoria": "Giocattoli",
+   "descrizione": "Piccolo gadget antistress da girare tra le dita.",
+   "valoreEuro": null,
+   "intervallo": null,
+   "fontePrezzo": null,
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Prezzo non trovato: da cercare."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "lego-set-piccolo",
+   "nome": "Set LEGO piccolo",
+   "marca": "LEGO",
+   "modello": "",
+   "categoria": "Giocattoli",
+   "descrizione": "Piccolo set di mattoncini LEGO, adatto ai bambini.",
+   "valoreEuro": null,
+   "intervallo": null,
+   "fontePrezzo": null,
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Prezzo non trovato: da cercare.",
+    "Va scelto il set preciso."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "peluche-gigante",
+   "nome": "Peluche gigante",
+   "marca": "",
+   "modello": "",
+   "categoria": "Giocattoli",
+   "descrizione": "Grande peluche, premio classico delle sale giochi.",
+   "valoreEuro": null,
+   "intervallo": null,
+   "fontePrezzo": null,
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Prezzo non trovato: da cercare.",
+    "Serve decidere dimensione e fornitore: i peluche per sale giochi si comprano di solito all'ingrosso."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "abus-granit-xplus-540",
+   "nome": "Lucchetto per bicicletta Abus Granit XPlus 540",
+   "marca": "Abus",
+   "modello": "Granit XPlus 540",
+   "categoria": "Accessori",
+   "descrizione": "Lucchetto ad U per bicicletta, livello di sicurezza alto.",
+   "valoreEuro": 94.79,
+   "intervallo": [
+    67.99,
+    100.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.mantel.com/it/lucchetto-ad-u-abus-granit-xplus-540",
+    "nome": "Mantel (prezzo Amazon.it)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Fascia alta tra i lucchetti: valuta se è un premio di maggior valore."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "kryptonite-evolution-mini-7",
+   "nome": "Lucchetto per bicicletta Kryptonite Evolution Mini-7",
+   "marca": "Kryptonite",
+   "modello": "Evolution Mini-7",
+   "categoria": "Accessori",
+   "descrizione": "Lucchetto ad U compatto con cavo, buon rapporto qualità prezzo.",
+   "valoreEuro": 53.99,
+   "intervallo": [
+    41.09,
+    53.99
+   ],
+   "fontePrezzo": {
+    "url": "https://top7.hr/it/sport/migliori-lucchetti-per-bici",
+    "nome": "Top7 (guida lucchetti)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "bassa",
+   "avvisi": [
+    "53,99 è il prezzo mediano riportato; 41,09 durante il Black Friday."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nintendo-switch-oled",
+   "nome": "Nintendo Switch OLED",
+   "marca": "Nintendo",
+   "modello": "Switch OLED",
+   "categoria": "Premi speciali",
+   "descrizione": "Console Nintendo Switch con schermo OLED.",
+   "valoreEuro": 347,
+   "intervallo": [
+    347,
+    349.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.everyeye.it/notizie/2026-conviene-comprare-nintendo-switch-901447.html",
+    "nome": "Everyeye",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "premio-speciale",
+   "fiducia": "media",
+   "avvisi": [
+    "Esiste Nintendo Switch 2, più recente: la Switch OLED potrebbe essere un modello da aggiornare."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "nintendo-switch-2",
+   "nome": "Nintendo Switch 2",
+   "marca": "Nintendo",
+   "modello": "Switch 2",
+   "categoria": "Premi speciali",
+   "descrizione": "Console Nintendo di nuova generazione.",
+   "valoreEuro": 469,
+   "intervallo": [
+    449.99,
+    469
+   ],
+   "fontePrezzo": {
+    "url": "https://www.smartworld.it/news/nintendo-switch-2-prezzo-ufficiale-italia-nuovi-giochi.html",
+    "nome": "SmartWorld (prezzo di lancio)",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "premio-speciale",
+   "fiducia": "bassa",
+   "avvisi": [
+    "Da settembre Nintendo ha aumentato il prezzo in Italia: l'importo nuovo non è stato trovato.",
+    "Controlla il prezzo sul sito Nintendo Italia."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "xiaomi-electric-scooter-4-lite-2nd-gen",
+   "nome": "Monopattino elettrico Xiaomi Electric Scooter 4 Lite (2ª gen.)",
+   "marca": "Xiaomi",
+   "modello": "Electric Scooter 4 Lite 2nd Gen",
+   "categoria": "Premi speciali",
+   "descrizione": "Monopattino elettrico pieghevole.",
+   "valoreEuro": 269,
+   "intervallo": [
+    269,
+    329.9
+   ],
+   "fontePrezzo": {
+    "url": "https://www.unieuro.it/online/Monopattini-elettrici/Xiaomi-Electric-Scooter-4-Lite-2nd-Gen-pidXIA4LITEGEN2",
+    "nome": "Unieuro",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "premio-speciale",
+   "fiducia": "media",
+   "avvisi": [
+    "Prima di darlo come premio controlla gli obblighi di legge per i monopattini (casco, assicurazione, contrassegno) e la responsabilità del titolare.",
+    "Prezzo consigliato 329,90."
+   ],
+   "nota": ""
+  },
+  {
+   "id": "instax-mini-12",
+   "nome": "Fotocamera istantanea Fujifilm Instax Mini 12",
+   "marca": "Fujifilm",
+   "modello": "Instax Mini 12",
+   "categoria": "Tecnologia",
+   "descrizione": "Fotocamera istantanea: stampa subito le foto.",
+   "valoreEuro": 79.99,
+   "intervallo": [
+    79.88,
+    84.99
+   ],
+   "fontePrezzo": {
+    "url": "https://www.unieuro.it/online/Fotocamere-compatte/Mini-12-pidFUJMINI12WHITE",
+    "nome": "Unieuro",
+    "data": "2026-12-22"
+   },
+   "immagine": {
+    "stato": "mancante",
+    "url": "",
+    "fonte": ""
+   },
+   "gruppoMagg": "",
+   "fiducia": "media",
+   "avvisi": [
+    "Le pellicole si comprano a parte: il bundle con 10 foto costa circa 109,99."
+   ],
+   "nota": ""
+  }
+ ]
+}

@@ -120,3 +120,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 .kpbox{display:block}.kpbox .kp{margin:0}.attivo{outline:2px solid var(--red2);outline-offset:2px;border-radius:var(--r2)}.stepper input.attivo{border-color:var(--red2)}
 @media(min-width:720px){.kpwrap .kpbox{grid-area:k}}
 .total:has(.attivo){border-color:var(--red2);box-shadow:var(--glow)}.modal .total input.attivo{outline:0}
+
+/* ---- assistente premi ---- */
+.ap-img{width:72px;height:72px;flex:0 0 72px;border-radius:var(--r2)}
+.ap.scartata{opacity:.6}.ap.approvata{border-color:rgba(53,196,124,.4)}
+.ap a{color:var(--red2)}
