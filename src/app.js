@@ -487,10 +487,12 @@ const ACT = {
   assimport: async () => {
     toast("Carico le proposte…");
     try {
-      const j = await (await fetch(new URL("data/assistente/proposte.json", location.href))).json(), r = proposteDaRicerca(j);
+      const resp = await fetch(new URL("data/assistente/proposte.json", location.href), { cache: "no-store" });
+      if (!resp.ok) throw new Error(`il file delle proposte non risponde (errore ${resp.status})`);
+      const j = await resp.json(), r = proposteDaRicerca(j);
       const out = await g.importaProposte(r.proposte); S.ass.tab = "bozze"; S.ass.stato = "bozza"; render();
       await confirmBox("Proposte caricate", `${out.nuove} nuove bozze${out.saltate.length ? `, ${out.saltate.length} già presenti (non toccate)` : ""}${r.errori.length + out.errori.length ? `, ${r.errori.length + out.errori.length} scartate perché non valide` : ""}. Sono solo bozze: controllale e approva quelle che ti piacciono. Ricerca del ${j.data || ""}.`, "Ho capito");
-    } catch (e) { toast(e instanceof AppError ? e.message : "Non riesco a caricare le proposte: serve internet la prima volta.", true); }
+    } catch (e) { await confirmBox("Non sono riuscito a caricare le proposte", e instanceof AppError ? e.message : `Serve internet la prima volta. Dettaglio per Claude: ${e?.message || e}`, "Ho capito"); }
   },
   assadd: async () => { const t = document.getElementById("assrichieste")?.value || ""; const r = await run(() => g.aggiungiRichieste(t)); if (r === undefined) return; toast(`${r.nuove} da cercare${r.saltate.length ? `, ${r.saltate.length} già nella lista` : ""}`); S.ass.tab = "cerca"; render(); },
   assidea: async (d) => { const r = await run(() => g.aggiungiRichieste(d.v)); if (r === undefined) return; toast(r.nuove ? "Aggiunto alla lista da cercare" : "Già nella lista"); render(); },
