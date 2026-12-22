@@ -7,7 +7,7 @@
 - Dall'app puoi scrivere un elenco di prodotti da cercare (o toccare le idee tipiche da sala giochi): diventano bozze "da cercare" con i link per cercare tu (Google, Amazon.it, Back Market) e un file `premi-da-cercare.json` da dare a Claude Code.
 - **Tutto è BOZZA.** Il catalogo ufficiale, i pezzi e l'inventario cambiano solo quando premi **Approva** (crea 1 premio con quantità 0, senza movimenti di magazzino). Puoi modificare nome, descrizione, categoria, valore, punti e foto prima di approvare; **Scarta** si può annullare.
 - **Prezzi in euro = solo interni** (calcolo dei punti): mai nel premio creato, nel catalogo clienti, nello specchio online, nel buono. Controllato da prove e da due controlli dell'audit.
-- **Foto:** le foto sono solo quelle trovate su pagine che rispondono normalmente, controllate a occhio e con la fonte indicata (23 su 36). Per ogni prodotto dove c'è una pagina affidabile trovi il link da cui prenderla; poi la aggiungi con *Modifica / foto*.
+- **Foto:** le foto sono solo quelle trovate su pagine che rispondono normalmente, controllate a occhio e con la fonte indicata (26 su 36). Per ogni prodotto dove c'è una pagina affidabile trovi il link da cui prenderla; poi la aggiungi con *Modifica / foto*.
 
 ## Punti
 Regola: 1 € = 1.000 punti (`Impostazioni`). Arrotondamento a 500 (modificabile). Maggiorazione % per gruppo (*iPhone ricondizionati*, *Premi speciali*): parte da **0**, la scegli tu; la scheda *Calcolo punti* mostra come cambia (es. iPhone 13: 263.000 → +10% 289.500 → +20% 315.500).
