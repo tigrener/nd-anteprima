@@ -42,6 +42,7 @@ test("proposta: validazione, il prezzo è solo interno e la foto deve essere ver
   assert.throws(() => validaProposta({ nome: "" }), /nome/i);
   assert.throws(() => validaProposta({ nome: "X", fontePrezzo: { url: "javascript:alert(1)" } }), /indirizzo/i);
   assert.throws(() => validaProposta({ nome: "X", foto: "http://esempio.it/a.jpg" }), /foto/i);
+  assert.throws(() => validaProposta({ nome: "X", foto: "data:image/jpeg;base64,AAAA" }), /fonte|provenienza/i, "una foto senza fonte viene rifiutata");
   assert.equal(validaProposta({ nome: "Senza prezzo" }).valoreEuro, null);
   assert.equal(validaProposta({ nome: "X", stato: "approvata" }).stato, "bozza", "dall'esterno si entra SEMPRE come bozza");
 });
@@ -50,7 +51,8 @@ test("file della ricerca: tutte le proposte valide, fonti presenti, nessuna appr
   const r = proposteDaRicerca(j); assert.ok(r.proposte.length >= 30, "almeno 30 proposte"); assert.deepEqual(r.errori, []);
   const ids = new Set(); for (const p of r.proposte) { assert.ok(!ids.has(p.id), "id doppio " + p.id); ids.add(p.id); assert.equal(p.stato, "bozza"); if (p.valoreEuro != null) { assert.ok(p.fontePrezzo?.url?.startsWith("https://"), "senza fonte: " + p.nome); assert.ok(p.fontePrezzo.data, "senza data: " + p.nome); } else assert.ok(p.avvisi.some((a) => /prezzo/i.test(a)), "prezzo mancante non segnalato: " + p.nome); }
   assert.ok(r.proposte.some((p) => /iphone/i.test(p.nome) && /ricondizionat/i.test(p.nome)), "iPhone ricondizionati");
-  assert.ok(!r.proposte.some((p) => p.foto), "nessuna foto finta: le foto le scegli tu");
+  for (const p of r.proposte.filter((x) => x.foto)) { assert.equal(p.immagine.stato, "inserita"); assert.ok(p.immagine.url.startsWith("https://") && p.immagine.fonte.length > 20, "foto senza fonte: " + p.nome); }
+  assert.ok(r.proposte.filter((x) => x.foto).length >= 4, "le foto verificate sono state inserite");
 });
 
 async function setup() {
@@ -97,4 +99,16 @@ test("parametri punti: la maggiorazione cambia il risultato, la regola 1 € = 1
 test("richieste: l'elenco scritto a mano diventa bozze 'da cercare' senza prezzo", async () => {
   const { g } = await setup(); const r = await g.aggiungiRichieste("Friggitrice ad aria Ninja\n\n  Lucchetto Abus  \nFriggitrice ad aria Ninja"); assert.equal(r.nuove, 2);
   assert.ok(g.assistente.proposte.every((p) => p.stato === "bozza" && p.valoreEuro == null && p.daCercare === true));
+});
+
+test("ricaricando la ricerca: una foto nuova arriva sulle bozze vecchie, ma la tua foto non viene mai sostituita", async () => {
+  const { g } = await setup(); const senzaFoto = j.proposte.map((x) => ({ ...x, foto: null, immagine: { stato: "mancante", url: "", fonte: "" } }));
+  await g.importaProposte(senzaFoto); const id = j.proposte.find((x) => x.foto).id; assert.equal(g.assistente.proposte.find((p) => p.id === id).foto, null);
+  const miaFoto = "data:image/jpeg;base64,/9j/BBBB"; const altro = j.proposte.filter((x) => x.foto)[1].id;
+  await g.salvaProposta(altro, { foto: miaFoto }); assert.equal(g.assistente.proposte.find((p) => p.id === altro).immagine.stato, "tua", "la foto scelta da te è riconosciuta");
+  const r = await g.importaProposte(j.proposte); assert.ok(r.fotoAggiunte >= 3, "foto aggiunte: " + r.fotoAggiunte);
+  assert.ok(g.assistente.proposte.find((p) => p.id === id).foto?.startsWith("data:image/jpeg"));
+  assert.equal(g.assistente.proposte.find((p) => p.id === altro).foto, miaFoto, "la tua foto non viene sostituita");
+  assert.equal((await g.importaProposte(j.proposte)).fotoAggiunte ?? 0, 0, "al secondo giro non c'è più niente da aggiungere");
+  assert.equal(g.data.prizes.length, 0, "il catalogo non cambia");
 });

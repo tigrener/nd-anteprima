@@ -570,10 +570,15 @@ export class Gestionale {
       const rec = this.#assRec(t), noti = new Set(rec.proposte.flatMap((p) => [p.id, normalizzaNome(p.nome)]));
       (Array.isArray(list) ? list : []).forEach((raw, i) => {
         let p; try { p = validaProposta(raw); } catch (e) { return out.errori.push({ riga: i + 1, msg: e.message }); }
-        if (noti.has(p.id) || noti.has(normalizzaNome(p.nome))) return out.saltate.push(p.nome);
+        if (noti.has(p.id) || noti.has(normalizzaNome(p.nome))) {
+          // già presente: non si tocca nulla, tranne una foto NUOVA (con fonte) su una bozza che non ne ha ancora una; la tua foto non viene mai sostituita
+          const ex = rec.proposte.find((e) => e.id === p.id || normalizzaNome(e.nome) === normalizzaNome(p.nome));
+          if (ex && ex.stato !== "approvata" && !ex.foto && p.foto) { ex.foto = p.foto; ex.immagine = p.immagine; out.fotoAggiunte = (out.fotoAggiunte || 0) + 1; }
+          return out.saltate.push(p.nome);
+        }
         noti.add(p.id); noti.add(normalizzaNome(p.nome)); rec.proposte.push({ ...p, creata: this.now() }); out.nuove++;
       });
-      if (out.nuove) { t.put("settings", rec); this.#log(t, { type: "proposte_importate", delta: 0, note: `${out.nuove} proposte premio in bozza` }); }
+      if (out.nuove || out.fotoAggiunte) { t.put("settings", rec); this.#log(t, { type: "proposte_importate", delta: 0, note: `${out.nuove} proposte premio in bozza${out.fotoAggiunte ? `, ${out.fotoAggiunte} foto aggiunte` : ""}` }); }
     });
     return out;
   }
@@ -589,7 +594,8 @@ export class Gestionale {
       const rec = this.#assRec(t), i = rec.proposte.findIndex((p) => p.id === id); if (i < 0) fail("Proposta non trovata.");
       const old = rec.proposte[i]; if (old.stato === "approvata") fail("Questa proposta è già stata approvata: modifica il premio nel catalogo.");
       const ok = {}; for (const k of ["nome", "marca", "modello", "categoria", "descrizione", "valoreEuro", "punti", "foto", "nota"]) if (k in campi) ok[k] = campi[k];
-      let n; try { n = validaProposta({ ...old, ...ok, id: old.id }); } catch (e) { fail(e.message); }
+      const mia = "foto" in ok && !!ok.foto; // foto scelta da te: si sa chi l'ha messa
+      let n; try { n = validaProposta({ ...old, ...ok, id: old.id, ...(mia ? { immagine: { stato: "tua", url: old.immagine?.url || "", fonte: "Foto scelta da te" } } : {}) }, { daUtente: true }); } catch (e) { fail(e.message); }
       if ("valoreEuro" in ok && n.valoreEuro != null) n.daCercare = false;
       rec.proposte[i] = { ...n, stato: old.stato, creata: old.creata, prizeId: old.prizeId };
       t.put("settings", rec); this.#log(t, { type: "proposta_modificata", delta: 0, note: n.nome });

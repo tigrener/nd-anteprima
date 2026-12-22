@@ -221,8 +221,8 @@ function fnBody(src, name) {
   if (leak.length) add("ERRORE", "assistente-euro", "Le proposte dell'assistente premi (con prezzi in euro) compaiono in file visibili ai clienti o inviati online", leak);
   else add("OK", "assistente-euro", "I prezzi dell'assistente premi non compaiono nelle pagine clienti né nello specchio online");
   try {
-    const j = JSON.parse(read("data/assistente/proposte.json")), male = j.proposte.filter((x) => x.stato && x.stato !== "bozza" || (x.valoreEuro != null && (!x.fontePrezzo?.url || !x.fontePrezzo?.data)) || x.foto || /€|\beuro\b/i.test(x.descrizione || ""));
-    if (male.length) add("ERRORE", "assistente-dati", "Proposte non valide (non in bozza, senza fonte/data del prezzo, con foto finta o prezzo nella descrizione)", male.map((x) => x.nome)); else add("OK", "assistente-dati", `${j.proposte.length} proposte: tutte in bozza, con fonte e data del prezzo, senza foto inventate`);
+    const j = JSON.parse(read("data/assistente/proposte.json")), male = j.proposte.filter((x) => x.stato && x.stato !== "bozza" || (x.valoreEuro != null && (!x.fontePrezzo?.url || !x.fontePrezzo?.data)) || (x.foto && !(x.immagine?.url?.startsWith("https://") && x.immagine?.fonte)) || /€|\beuro\b/i.test(x.descrizione || ""));
+    if (male.length) add("ERRORE", "assistente-dati", "Proposte non valide (non in bozza, senza fonte/data del prezzo, con foto senza fonte o prezzo nella descrizione)", male.map((x) => x.nome)); else add("OK", "assistente-dati", `${j.proposte.length} proposte: tutte in bozza, con fonte e data del prezzo, foto solo con fonte indicata`);
   } catch (e) { add("ERRORE", "assistente-dati", "data/assistente/proposte.json non leggibile: " + e.message); }
 }
 
