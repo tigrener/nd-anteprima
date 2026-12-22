@@ -573,7 +573,12 @@ export class Gestionale {
         if (noti.has(p.id) || noti.has(normalizzaNome(p.nome))) {
           // già presente: non si tocca nulla, tranne una foto NUOVA (con fonte) su una bozza che non ne ha ancora una; la tua foto non viene mai sostituita
           const ex = rec.proposte.find((e) => e.id === p.id || normalizzaNome(e.nome) === normalizzaNome(p.nome));
-          if (ex && ex.stato !== "approvata" && !ex.foto && p.foto) { ex.foto = p.foto; ex.immagine = p.immagine; out.fotoAggiunte = (out.fotoAggiunte || 0) + 1; }
+          if (ex && !ex.foto && p.foto) {
+            // se la proposta è già approvata la foto va anche sul premio del catalogo, ma solo se il premio non ne ha una
+            const premio = ex.stato === "approvata" && ex.prizeId ? t.get("prizes", ex.prizeId) : null;
+            if (premio && !premio.foto) t.put("prizes", { ...premio, foto: p.foto });
+            ex.foto = p.foto; ex.immagine = p.immagine; out.fotoAggiunte = (out.fotoAggiunte || 0) + 1;
+          }
           return out.saltate.push(p.nome);
         }
         noti.add(p.id); noti.add(normalizzaNome(p.nome)); rec.proposte.push({ ...p, creata: this.now() }); out.nuove++;

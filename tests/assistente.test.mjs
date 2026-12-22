@@ -112,3 +112,13 @@ test("ricaricando la ricerca: una foto nuova arriva sulle bozze vecchie, ma la t
   assert.equal((await g.importaProposte(j.proposte)).fotoAggiunte ?? 0, 0, "al secondo giro non c'è più niente da aggiungere");
   assert.equal(g.data.prizes.length, 0, "il catalogo non cambia");
 });
+
+test("foto trovate dopo l'approvazione: arrivano anche sul premio senza foto, mai sopra una foto che c'è già, e nient'altro cambia", async () => {
+  const { g } = await setup(); const senza = j.proposte.map((x) => ({ ...x, foto: null, immagine: { stato: "mancante", url: "", fonte: "" } }));
+  await g.importaProposte(senza); const [a, b] = j.proposte.filter((x) => x.foto).map((x) => x.id);
+  const pa = await g.approvaProposta(a), pb = await g.approvaProposta(b); const mia = "data:image/jpeg;base64,/9j/CCCC"; await g.editPrize(pb, { foto: mia });
+  const prima = g.data.prizes.find((p) => p.id === pa); await g.importaProposte(j.proposte);
+  const dopo = g.data.prizes.find((p) => p.id === pa); assert.ok(dopo.foto?.startsWith("data:image/jpeg"));
+  assert.deepEqual({ ...dopo, foto: null }, { ...prima, foto: null }, "cambia solo la foto");
+  assert.equal(g.data.prizes.find((p) => p.id === pb).foto, mia); assert.equal(g.data.movements.length, 0);
+});
